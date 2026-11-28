@@ -457,6 +457,17 @@
           <input type="number" id="anaMileInput" placeholder="0" inputmode="numeric">
         </div>
 
+        <!-- 現物資産カテゴリ -->
+        <div class="section-label" style="color: #7c3aed;">📦 現物資産</div>
+        <div class="input-row">
+          <label style="color: #7c3aed;">ポケカ</label>
+          <input type="number" id="pokecaInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #7c3aed;">仕入れ商品</label>
+          <input type="number" id="inventoryInput" placeholder="0" inputmode="numeric">
+        </div>
+
         <div class="input-row" style="margin-top: 10px;">
           <label>📅 入力日</label>
           <input type="date" id="dateInput">
@@ -468,7 +479,7 @@
   </div>
 
   <div class="card">
-    <div class="title">資産内訳（4大区分）</div>
+    <div class="title">資産内訳（5大区分）</div>
     <div class="chart-box">
       <canvas id="pieChart"></canvas>
     </div>
@@ -490,7 +501,7 @@
 <script>
   const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyGjHFPPBrYynLmncyR-ucc7AL5hPdnpeMtXUaEkGQGjnKllfO2ta821Ehv3HDoXmBU2g/exec';
 
-  const INITIAL_SEED_RECORDS = [{"id":1795866991958,"date":"2026-11-22","categoryTotals":[4541185,6370259,127575,2297730],"details":{"cash":2716046,"morimori":1615139,"nissay":210000,"ideco":573748,"paypay":291320,"monex":81000,"mufg":371859,"nikko":45354,"sawakami":30933,"connect":20000,"otherSec":4956045,"btcMercari":50817,"btcBitpoint":76758,"dPoint":431715,"dPointInvest":1246527,"vPoint":109914,"vPointInvest":221836,"rakutenLimited":10398,"pontaPoint":2259,"pontaPointInvest":12122,"paypayPointInvest":84270,"gPoint":0,"jrCupo":44002,"dotMoney":20,"pex":6000,"powl":49000,"hapitasu":79667},"total":13336749}];
+  const INITIAL_SEED_RECORDS = [{"id":1795866991958,"date":"2026-11-22","categoryTotals":[4541185,6370259,127575,2297730,0],"details":{"cash":2716046,"morimori":1615139,"nissay":210000,"ideco":573748,"paypay":291320,"monex":81000,"mufg":371859,"nikko":45354,"sawakami":30933,"connect":20000,"otherSec":4956045,"btcMercari":50817,"btcBitpoint":76758,"dPoint":431715,"dPointInvest":1246527,"vPoint":109914,"vPointInvest":221836,"rakutenLimited":10398,"pontaPoint":2259,"pontaPointInvest":12122,"paypayPointInvest":84270,"gPoint":0,"jrCupo":44002,"dotMoney":20,"pex":6000,"powl":49000,"hapitasu":79667,"pokeca":0,"inventory":0},"total":13336749}];
 
   // Chart.js の DataLabelsプラグインを登録
   if (window.Chart && window.ChartDataLabels) {
@@ -532,13 +543,15 @@
     saisonPoint: 'セゾンポイント',
     globalPoint: 'グローバルポイント',
     jalMile: 'JALマイル',
-    anaMile: 'ANAマイル'
+    anaMile: 'ANAマイル',
+    pokeca: 'ポケカ',
+    inventory: '仕入れ商品'
   };
 
   const INPUT_IDS = Object.keys(ITEM_NAMES).map(key => key + 'Input');
 
-  const CATEGORY_COLORS = ['#10b981', '#6366f1', '#f59e0b', '#ec4899'];
-  const CATEGORY_LABELS = ['現金', '証券', 'ゴールド', 'ポイント'];
+  const CATEGORY_COLORS = ['#10b981', '#6366f1', '#f59e0b', '#ec4899', '#8b5cf6'];
+  const CATEGORY_LABELS = ['現金', '証券', 'ゴールド', 'ポイント', '現物資産'];
 
   function setInputAccordionOpen(open) {
     const content = document.getElementById('inputAccordion');
@@ -592,7 +605,8 @@
                        (Number(v.dotMoney) || 0) + (Number(v.pex) || 0) + (Number(v.powl) || 0) +
                        (Number(v.hapitasu) || 0) + (Number(v.saisonPoint) || 0) + (Number(v.globalPoint) || 0) +
                        (Number(v.jalMile) || 0) + (Number(v.anaMile) || 0);
-    return [cashTotal, secTotal, goldTotal, pointTotal];
+    const physicalTotal = (Number(v.pokeca) || 0) + (Number(v.inventory) || 0);
+    return [cashTotal, secTotal, goldTotal, pointTotal, physicalTotal];
   }
 
   function normalizeRecord(r) {
@@ -800,7 +814,7 @@
       latestDiffElem.innerHTML = '前回比: -';
       latestDiffElem.className = 'diff-display diff-zero';
       adviceTextElem.innerText = 'データを入力すると、ここにあなた向けのアドバイスが表示されます。';
-      updatePieChart([0, 0, 0, 0]);
+      updatePieChart([0, 0, 0, 0, 0]);
       updateLineChart([], []);
       return;
     }
@@ -884,8 +898,8 @@
         breakdownRowsHtml = '<div style="text-align: center; color: var(--text-sub);">初回の記録データです</div>';
       }
 
-      const catSum = r.categoryTotals || [0, 0, 0, 0];
-      const detailsText = `現金:¥${(catSum[0]||0).toLocaleString()} / 証券:¥${(catSum[1]||0).toLocaleString()} / ゴールド:¥${(catSum[2]||0).toLocaleString()} / pt:¥${(catSum[3]||0).toLocaleString()}`;
+      const catSum = r.categoryTotals || [0, 0, 0, 0, 0];
+      const detailsText = `現金:¥${(catSum[0]||0).toLocaleString()} / 証券:¥${(catSum[1]||0).toLocaleString()} / ゴールド:¥${(catSum[2]||0).toLocaleString()} / pt:¥${(catSum[3]||0).toLocaleString()} / 現物:¥${(catSum[4]||0).toLocaleString()}`;
 
       li.innerHTML = `
         <div class="history-header">
@@ -915,7 +929,7 @@
   }
 
   function generateAdvice(latest, prev) {
-    const [cash, sec, gold, point] = latest.categoryTotals;
+    const [cash, sec, gold, point, physical] = latest.categoryTotals;
     const total = latest.total;
     if (total === 0) {
       document.getElementById('adviceText').innerText = '資産額を入力すると、ここにポートフォリオ診断が表示されます。';
@@ -924,6 +938,7 @@
 
     const cashRatio = (cash / total) * 100;
     const secRatio = (sec / total) * 100;
+    const physicalRatio = (physical / total) * 100;
 
     let advice = `現在の総資産は ¥${total.toLocaleString()} です。`;
 
@@ -932,7 +947,11 @@
     } else if (secRatio > 50) {
       advice += `証券（投資信託や株など）の比率が ${secRatio.toFixed(1)}% としっかり運用されています！複利の効果を活かして長期目線で継続していきましょう。`;
     } else {
-      advice += `現金と証券・ゴールド・ポイントがバランスよく配置されています。定期的な積立と見直しを続けましょう。`;
+      advice += `現金と証券・ゴールド・ポイント・現物資産がバランスよく配置されています。`;
+    }
+
+    if (physical > 0) {
+      advice += ` 現物資産（ポケカ・仕入れ商品）は ¥${physical.toLocaleString()}（${physicalRatio.toFixed(1)}%）です。在庫回転や価格変動も踏まえて現金とのバランスを意識しましょう。`;
     }
 
     if (prev) {
@@ -955,7 +974,7 @@
       data: {
         labels: CATEGORY_LABELS,
         datasets: [{
-          data: [0, 0, 0, 0],
+          data: [0, 0, 0, 0, 0],
           backgroundColor: CATEGORY_COLORS
         }]
       },
