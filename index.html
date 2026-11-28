@@ -109,13 +109,10 @@
       user-select: none;
     }
     .accordion-content {
-      max-height: 0;
-      overflow: hidden;
-      transition: max-height 0.3s ease-out;
+      display: none;
     }
     .accordion-content.open {
-      max-height: 2000px;
-      transition: max-height 0.5s ease-in;
+      display: block;
     }
 
     .section-label {
@@ -409,4 +406,230 @@
           <input type="number" id="hapitasuInput" placeholder="0" inputmode="numeric">
         </div>
 
-        <div class="input-row" style="margin-top:
+        <div class="input-row" style="margin-top: 10px;">
+          <label>📅 入力日</label>
+          <input type="date" id="dateInput">
+        </div>
+      </div>
+
+      <button class="btn" onclick="addRecord()">記録を保存・更新</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="title">資産内訳（4大区分）</div>
+    <div class="chart-box">
+      <canvas id="pieChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="title">総資産推移</div>
+    <div class="chart-box">
+      <canvas id="lineChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="title" style="margin-bottom: 12px;">入力履歴（内訳・前回比）</div>
+    <ul class="history-list" id="historyList"></ul>
+  </div>
+</div>
+
+<script>
+  const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwXvaP28BNIukQzpve9Ey66Jc8-4ab0n-pFSBNtFbPJuDC7ErnrXIMVOrp-x_NFGDiE0g/exec';
+
+  // Chart.js の DataLabelsプラグインを登録
+  Chart.register(ChartDataLabels);
+
+  let records = JSON.parse(localStorage.getItem('family_money_records') || '[]');
+  let pieChart, lineChart;
+
+  const ITEM_NAMES = {
+    cash: '現金手元・口座',
+    morimori: 'モリモリ買取',
+    nissay: '日本生命',
+    ideco: 'iDeCo',
+    paypay: 'PayPay証券',
+    monex: 'マネックス証券',
+    mufg: '三菱UFJ eスマ証券',
+    nikko: '日興証券',
+    sawakami: 'さわかみファンド',
+    connect: 'コネクト証券',
+    otherSec: 'その他証券',
+    btcMercari: 'BTC (メルカリ)',
+    btcBitpoint: 'BTC (BITPOINT)',
+    dPoint: 'dポイント',
+    dPointInvest: 'dポイント運用',
+    vPoint: 'Vポイント',
+    vPointInvest: 'Vポイント運用',
+    rakutenLimited: '楽天期間限定pt',
+    pontaPoint: 'Pontaポイント',
+    pontaPointInvest: 'Pontaポイント運用',
+    paypayPointInvest: 'PayPayポイント運用',
+    gPoint: 'Gポイント',
+    jrCupo: 'JRキューポ',
+    dotMoney: 'ドットマネー',
+    pex: 'Pex',
+    powl: 'Powl',
+    hapitasu: 'ハピタス'
+  };
+
+  const INPUT_IDS = Object.keys(ITEM_NAMES).map(key => key + 'Input');
+
+  const CATEGORY_COLORS = ['#10b981', '#6366f1', '#f59e0b', '#ec4899'];
+  const CATEGORY_LABELS = ['現金', '証券', '暗号資産', 'ポイント'];
+
+  window.onload = async () => {
+    document.getElementById('dateInput').value = new Date().toISOString().split('T')[0];
+    initCharts();
+    updateUI();
+    await loadFromCloud();
+  };
+
+  function setSyncStatus(msg) {
+    document.getElementById('syncStatus').innerText = msg;
+  }
+
+  function isCloudConfigured() {
+    return GAS_WEB_APP_URL && GAS_WEB_APP_URL.startsWith('https://script.google.com/');
+  }
+
+  async function loadFromCloud() {
+    if (!isCloudConfigured()) {
+      setSyncStatus('ローカル保存モード（GAS URL未設定）');
+      return;
+    }
+    setSyncStatus('☁️ クラウドから読み込み中...');
+    try {
+      const res = await fetch(GAS_WEB_APP_URL, { method: 'GET' });
+      const data = await res.json();
+      if (data && data.ok && Array.isArray(data.records)) {
+        records = data.records.sort((a, b) => new Date(a.date) - new Date(b.date));
+        localStorage.setItem('family_money_records', JSON.stringify(records));
+        updateUI();
+        setSyncStatus('☁️ スプレッドシートと同期済み');
+      } else {
+        setSyncStatus('⚠️ クラウド読み込みに失敗（ローカル表示中）');
+      }
+    } catch (err) {
+      setSyncStatus('⚠️ オフラインまたは通信エラー（ローカル表示中）');
+    }
+  }
+
+  async function saveToCloud() {
+    localStorage.setItem('family_money_records', JSON.stringify(records));
+    if (!isCloudConfigured()) {
+      setSyncStatus('💾 ローカルに保存しました');
+      return;
+    }
+    setSyncStatus('☁️ スプレッドシートへ保存中...');
+    try {
+      const res = await fetch(GAS_WEB_APP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ records })
+      });
+      const data = await res.json();
+      if (data && data.ok) {
+        setSyncStatus('☁️ スプレッドシートに保存済み');
+      } else {
+        setSyncStatus('⚠️ クラウド保存に失敗（ローカルには保存済み）');
+      }
+    } catch (err) {
+      setSyncStatus('⚠️ 通信エラー（ローカルには保存済み）');
+    }
+  }
+
+  function toggleInputSection() {
+    const content = document.getElementById('inputAccordion');
+    const icon = document.getElementById('toggleIcon');
+    const isOpen = content.classList.toggle('open');
+    icon.innerText = isOpen ? '▲' : '▼';
+  }
+
+  async function addRecord() {
+    const date = document.getElementById('dateInput').value;
+    if (!date) {
+      alert('日付を選択してください');
+      return;
+    }
+
+    const values = {};
+    INPUT_IDS.forEach(id => {
+      const key = id.replace('Input', '');
+      values[key] = Number(document.getElementById(id).value) || 0;
+    });
+
+    const cashTotal = values.cash + values.morimori + values.nissay;
+    const secTotal = values.ideco + values.paypay + values.monex + values.mufg + values.nikko + values.sawakami + values.connect + values.otherSec;
+    const cryptoTotal = values.btcMercari + values.btcBitpoint;
+    const pointTotal = values.dPoint + values.dPointInvest + values.vPoint + values.vPointInvest +
+                       values.rakutenLimited + values.pontaPoint + values.pontaPointInvest + values.paypayPointInvest +
+                       values.gPoint + values.jrCupo + values.dotMoney + values.pex + values.powl + values.hapitasu;
+
+    const total = cashTotal + secTotal + cryptoTotal + pointTotal;
+
+    const recordData = {
+      id: Date.now(),
+      date,
+      categoryTotals: [cashTotal, secTotal, cryptoTotal, pointTotal],
+      details: values,
+      total
+    };
+
+    const existingIndex = records.findIndex(r => r.date === date);
+    if (existingIndex !== -1) {
+      recordData.id = records[existingIndex].id;
+      records[existingIndex] = recordData;
+    } else {
+      records.push(recordData);
+    }
+
+    records.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+    INPUT_IDS.forEach(id => {
+      document.getElementById(id).value = '';
+    });
+
+    document.getElementById('inputAccordion').classList.remove('open');
+    document.getElementById('toggleIcon').innerText = '▼';
+
+    updateUI();
+    await saveToCloud();
+  }
+
+  async function deleteRecord(id) {
+    if (!confirm('この記録を削除してもよろしいですか？')) return;
+    records = records.filter(r => r.id !== id);
+    updateUI();
+    await saveToCloud();
+  }
+
+  function loadRecordToForm(id) {
+    const record = records.find(r => r.id === id);
+    if (!record) return;
+
+    document.getElementById('dateInput').value = record.date;
+    INPUT_IDS.forEach(idStr => {
+      const key = idStr.replace('Input', '');
+      document.getElementById(idStr).value = record.details[key] || '';
+    });
+
+    const content = document.getElementById('inputAccordion');
+    content.classList.add('open');
+    document.getElementById('inputToggleIcon').innerText = '▲';
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function toggleDetails(historyId) {
+    const box = document.getElementById('details-box-' + historyId);
+    box.classList.toggle('open');
+  }
+
+  function updateUI() {
+    const historyList = document.getElementById('historyList');
+    historyList.innerHTML = '';
+    const latestDiffElem = document.getElementById('latestDiff');
+    const advice
