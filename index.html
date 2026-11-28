@@ -115,6 +115,24 @@
       display: block;
     }
 
+    .form-helper-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .helper-btn {
+      background: #eff6ff;
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
     .section-label {
       font-size: 12px;
       font-weight: bold;
@@ -242,11 +260,17 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       padding: 2px 0;
       border-bottom: 1px dashed #e2e8f0;
     }
     .breakdown-row:last-child {
       border-bottom: none;
+    }
+    .breakdown-sub {
+      font-size: 11px;
+      color: var(--text-sub);
+      margin-right: 4px;
     }
     .action-btn {
       background: none;
@@ -284,6 +308,11 @@
     </div>
 
     <div class="accordion-content" id="inputAccordion">
+      <div class="form-helper-bar">
+        <button type="button" class="helper-btn" onclick="applyLatestRecordToForm()">📥 直近の記録値を反映</button>
+        <button type="button" class="helper-btn" onclick="clearFormInputs()" style="background: #f1f5f9; color: #475569; border-color: #cbd5e1;">クリア</button>
+      </div>
+
       <div class="input-group">
         <!-- 現金カテゴリ -->
         <div class="section-label">💵 現金</div>
@@ -298,6 +327,10 @@
         <div class="input-row">
           <label style="color: #047857;">日本生命</label>
           <input type="number" id="nissayInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #10b981;">楽天ペイ残高</label>
+          <input type="number" id="rakutenPayInput" placeholder="0" inputmode="numeric">
         </div>
 
         <!-- 証券カテゴリ -->
@@ -330,332 +363,4 @@
         <!-- ゴールドカテゴリ -->
         <div class="section-label" style="color: #d97706;">🥇 ゴールド</div>
         <div class="input-row">
-          <label style="color: #d97706;">三菱UFJ eスマ証券</label>
-          <input type="number" id="mufgInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #d97706;">PayPay証券</label>
-          <input type="number" id="paypayInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #d97706;">PayPayポイント運用</label>
-          <input type="number" id="paypayPointInvestInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #d97706;">BTC (メルカリ)</label>
-          <input type="number" id="btcMercariInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #d97706;">BTC (BITPOINT)</label>
-          <input type="number" id="btcBitpointInput" placeholder="0" inputmode="numeric">
-        </div>
-
-        <!-- ポイントカテゴリ -->
-        <div class="section-label">🎁 ポイント</div>
-        <div class="input-row">
-          <label style="color: #ec4899;">dポイント</label>
-          <input type="number" id="dPointInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">dポイント運用</label>
-          <input type="number" id="dPointInvestInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">Vポイント</label>
-          <input type="number" id="vPointInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">Vポイント運用</label>
-          <input type="number" id="vPointInvestInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">楽天期間限定pt</label>
-          <input type="number" id="rakutenLimitedInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">Pontaポイント</label>
-          <input type="number" id="pontaPointInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">Pontaポイント運用</label>
-          <input type="number" id="pontaPointInvestInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">Gポイント</label>
-          <input type="number" id="gPointInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">JRキューポ</label>
-          <input type="number" id="jrCupoInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">ドットマネー</label>
-          <input type="number" id="dotMoneyInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">Pex</label>
-          <input type="number" id="pexInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">Powl</label>
-          <input type="number" id="powlInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">ハピタス</label>
-          <input type="number" id="hapitasuInput" placeholder="0" inputmode="numeric">
-        </div>
-
-        <div class="input-row" style="margin-top: 10px;">
-          <label>📅 入力日</label>
-          <input type="date" id="dateInput">
-        </div>
-      </div>
-
-      <button class="btn" onclick="addRecord()">記録を保存・更新</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="title">資産内訳（4大区分）</div>
-    <div class="chart-box">
-      <canvas id="pieChart"></canvas>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="title">総資産推移</div>
-    <div class="chart-box">
-      <canvas id="lineChart"></canvas>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="title" style="margin-bottom: 12px;">入力履歴（内訳・前回比）</div>
-    <ul class="history-list" id="historyList"></ul>
-  </div>
-</div>
-
-<script>
-  const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwXvaP28BNIukQzpve9Ey66Jc8-4ab0n-pFSBNtFbPJuDC7ErnrXIMVOrp-x_NFGDiE0g/exec';
-
-  // Chart.js の DataLabelsプラグインを登録
-  Chart.register(ChartDataLabels);
-
-  let records = JSON.parse(localStorage.getItem('family_money_records') || '[]');
-  let pieChart, lineChart;
-
-  const ITEM_NAMES = {
-    cash: '現金手元・口座',
-    morimori: 'モリモリ買取',
-    nissay: '日本生命',
-    ideco: 'iDeCo',
-    monex: 'マネックス証券',
-    nikko: '日興証券',
-    sawakami: 'さわかみファンド',
-    connect: 'コネクト証券',
-    otherSec: 'その他証券',
-    mufg: '三菱UFJ eスマ証券',
-    paypay: 'PayPay証券',
-    paypayPointInvest: 'PayPayポイント運用',
-    btcMercari: 'BTC (メルカリ)',
-    btcBitpoint: 'BTC (BITPOINT)',
-    dPoint: 'dポイント',
-    dPointInvest: 'dポイント運用',
-    vPoint: 'Vポイント',
-    vPointInvest: 'Vポイント運用',
-    rakutenLimited: '楽天期間限定pt',
-    pontaPoint: 'Pontaポイント',
-    pontaPointInvest: 'Pontaポイント運用',
-    gPoint: 'Gポイント',
-    jrCupo: 'JRキューポ',
-    dotMoney: 'ドットマネー',
-    pex: 'Pex',
-    powl: 'Powl',
-    hapitasu: 'ハピタス'
-  };
-
-  const INPUT_IDS = Object.keys(ITEM_NAMES).map(key => key + 'Input');
-
-  const CATEGORY_COLORS = ['#10b981', '#6366f1', '#f59e0b', '#ec4899'];
-  const CATEGORY_LABELS = ['現金', '証券', 'ゴールド', 'ポイント'];
-
-  function computeCategoryTotals(values) {
-    const v = values || {};
-    const cashTotal = (Number(v.cash) || 0) + (Number(v.morimori) || 0) + (Number(v.nissay) || 0);
-    const secTotal = (Number(v.ideco) || 0) + (Number(v.monex) || 0) + (Number(v.nikko) || 0) +
-                     (Number(v.sawakami) || 0) + (Number(v.connect) || 0) + (Number(v.otherSec) || 0);
-    const goldTotal = (Number(v.mufg) || 0) + (Number(v.paypay) || 0) + (Number(v.paypayPointInvest) || 0) +
-                      (Number(v.btcMercari) || 0) + (Number(v.btcBitpoint) || 0);
-    const pointTotal = (Number(v.dPoint) || 0) + (Number(v.dPointInvest) || 0) + (Number(v.vPoint) || 0) +
-                       (Number(v.vPointInvest) || 0) + (Number(v.rakutenLimited) || 0) + (Number(v.pontaPoint) || 0) +
-                       (Number(v.pontaPointInvest) || 0) + (Number(v.gPoint) || 0) + (Number(v.jrCupo) || 0) +
-                       (Number(v.dotMoney) || 0) + (Number(v.pex) || 0) + (Number(v.powl) || 0) +
-                       (Number(v.hapitasu) || 0);
-    return [cashTotal, secTotal, goldTotal, pointTotal];
-  }
-
-  function normalizeRecord(r) {
-    const details = r.details || {};
-    const categoryTotals = computeCategoryTotals(details);
-    const total = categoryTotals.reduce((a, b) => a + b, 0);
-    return {
-      ...r,
-      details,
-      categoryTotals,
-      total
-    };
-  }
-
-  window.onload = async () => {
-    records = records.map(normalizeRecord);
-    document.getElementById('dateInput').value = new Date().toISOString().split('T')[0];
-    initCharts();
-    updateUI();
-    await loadFromCloud();
-  };
-
-  function setSyncStatus(msg) {
-    document.getElementById('syncStatus').innerText = msg;
-  }
-
-  function isCloudConfigured() {
-    return GAS_WEB_APP_URL && GAS_WEB_APP_URL.startsWith('https://script.google.com/');
-  }
-
-  async function loadFromCloud() {
-    if (!isCloudConfigured()) {
-      setSyncStatus('ローカル保存モード（GAS URL未設定）');
-      return;
-    }
-    setSyncStatus('☁️ クラウドから読み込み中...');
-    try {
-      const res = await fetch(GAS_WEB_APP_URL, { method: 'GET' });
-      const data = await res.json();
-      if (data && data.ok && Array.isArray(data.records)) {
-        records = data.records
-          .map(normalizeRecord)
-          .sort((a, b) => new Date(a.date) - new Date(b.date));
-        localStorage.setItem('family_money_records', JSON.stringify(records));
-        updateUI();
-        setSyncStatus('☁️ スプレッドシートと同期済み');
-      } else {
-        setSyncStatus('⚠️ クラウド読み込みに失敗（ローカル表示中）');
-      }
-    } catch (err) {
-      setSyncStatus('⚠️ オフラインまたは通信エラー（ローカル表示中）');
-    }
-  }
-
-  async function saveToCloud() {
-    localStorage.setItem('family_money_records', JSON.stringify(records));
-    if (!isCloudConfigured()) {
-      setSyncStatus('💾 ローカルに保存しました');
-      return;
-    }
-    setSyncStatus('☁️ スプレッドシートへ保存中...');
-    try {
-      const res = await fetch(GAS_WEB_APP_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ records })
-      });
-      const data = await res.json();
-      if (data && data.ok) {
-        setSyncStatus('☁️ スプレッドシートに保存済み');
-      } else {
-        setSyncStatus('⚠️ クラウド保存に失敗（ローカルには保存済み）');
-      }
-    } catch (err) {
-      setSyncStatus('⚠️ 通信エラー（ローカルには保存済み）');
-    }
-  }
-
-  function toggleInputSection() {
-    const content = document.getElementById('inputAccordion');
-    const icon = document.getElementById('toggleIcon');
-    const isOpen = content.classList.toggle('open');
-    icon.innerText = isOpen ? '▲' : '▼';
-  }
-
-  async function addRecord() {
-    const date = document.getElementById('dateInput').value;
-    if (!date) {
-      alert('日付を選択してください');
-      return;
-    }
-
-    const values = {};
-    INPUT_IDS.forEach(id => {
-      const key = id.replace('Input', '');
-      values[key] = Number(document.getElementById(id).value) || 0;
-    });
-
-    const categoryTotals = computeCategoryTotals(values);
-    const total = categoryTotals.reduce((a, b) => a + b, 0);
-
-    const recordData = {
-      id: Date.now(),
-      date,
-      categoryTotals,
-      details: values,
-      total
-    };
-
-    const existingIndex = records.findIndex(r => r.date === date);
-    if (existingIndex !== -1) {
-      recordData.id = records[existingIndex].id;
-      records[existingIndex] = recordData;
-    } else {
-      records.push(recordData);
-    }
-
-    records.sort((a, b) => new Date(a.date) - new Date(b.date));
-
-    INPUT_IDS.forEach(id => {
-      document.getElementById(id).value = '';
-    });
-
-    document.getElementById('inputAccordion').classList.remove('open');
-    document.getElementById('toggleIcon').innerText = '▼';
-
-    updateUI();
-    await saveToCloud();
-  }
-
-  async function deleteRecord(id) {
-    if (!confirm('この記録を削除してもよろしいですか？')) return;
-    records = records.filter(r => r.id !== id);
-    updateUI();
-    await saveToCloud();
-  }
-
-  function loadRecordToForm(id) {
-    const record = records.find(r => r.id === id);
-    if (!record) return;
-
-    document.getElementById('dateInput').value = record.date;
-    INPUT_IDS.forEach(idStr => {
-      const key = idStr.replace('Input', '');
-      document.getElementById(idStr).value = record.details[key] || '';
-    });
-
-    const content = document.getElementById('inputAccordion');
-    content.classList.add('open');
-    document.getElementById('toggleIcon').innerText = '▲';
-
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  function toggleDetails(historyId) {
-    const box = document.getElementById('details-box-' + historyId);
-    box.classList.toggle('open');
-  }
-
-  function updateUI() {
-    const historyList = document.getElementById('historyList');
-    historyList.innerHTML = '';
-    const latestDiffElem = document.getElementById('latestDiff');
-    const adviceTextElem = document.getElementById('adviceText');
-
-    if (records.length === 0) {
-      document.getElementById('totalBalance').innerText = '¥
+          <label style="color: #d97706;">
