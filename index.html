@@ -307,16 +307,8 @@
           <input type="number" id="idecoInput" placeholder="0" inputmode="numeric">
         </div>
         <div class="input-row">
-          <label style="color: #6366f1;">PayPay証券</label>
-          <input type="number" id="paypayInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
           <label style="color: #6366f1;">マネックス証券</label>
           <input type="number" id="monexInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #6366f1;">三菱UFJ eスマ証券</label>
-          <input type="number" id="mufgInput" placeholder="0" inputmode="numeric">
         </div>
         <div class="input-row">
           <label style="color: #6366f1;">日興証券</label>
@@ -335,14 +327,26 @@
           <input type="number" id="otherSecInput" placeholder="0" inputmode="numeric">
         </div>
 
-        <!-- 暗号資産カテゴリ -->
-        <div class="section-label">₿ 暗号資産</div>
+        <!-- ゴールドカテゴリ -->
+        <div class="section-label" style="color: #d97706;">🥇 ゴールド</div>
         <div class="input-row">
-          <label style="color: #f59e0b;">BTC (メルカリ)</label>
+          <label style="color: #d97706;">三菱UFJ eスマ証券</label>
+          <input type="number" id="mufgInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #d97706;">PayPay証券</label>
+          <input type="number" id="paypayInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #d97706;">PayPayポイント運用</label>
+          <input type="number" id="paypayPointInvestInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #d97706;">BTC (メルカリ)</label>
           <input type="number" id="btcMercariInput" placeholder="0" inputmode="numeric">
         </div>
         <div class="input-row">
-          <label style="color: #f59e0b;">BTC (BITPOINT)</label>
+          <label style="color: #d97706;">BTC (BITPOINT)</label>
           <input type="number" id="btcBitpointInput" placeholder="0" inputmode="numeric">
         </div>
 
@@ -375,10 +379,6 @@
         <div class="input-row">
           <label style="color: #ec4899;">Pontaポイント運用</label>
           <input type="number" id="pontaPointInvestInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">PayPayポイント運用</label>
-          <input type="number" id="paypayPointInvestInput" placeholder="0" inputmode="numeric">
         </div>
         <div class="input-row">
           <label style="color: #ec4899;">Gポイント</label>
@@ -449,13 +449,14 @@
     morimori: 'モリモリ買取',
     nissay: '日本生命',
     ideco: 'iDeCo',
-    paypay: 'PayPay証券',
     monex: 'マネックス証券',
-    mufg: '三菱UFJ eスマ証券',
     nikko: '日興証券',
     sawakami: 'さわかみファンド',
     connect: 'コネクト証券',
     otherSec: 'その他証券',
+    mufg: '三菱UFJ eスマ証券',
+    paypay: 'PayPay証券',
+    paypayPointInvest: 'PayPayポイント運用',
     btcMercari: 'BTC (メルカリ)',
     btcBitpoint: 'BTC (BITPOINT)',
     dPoint: 'dポイント',
@@ -465,7 +466,6 @@
     rakutenLimited: '楽天期間限定pt',
     pontaPoint: 'Pontaポイント',
     pontaPointInvest: 'Pontaポイント運用',
-    paypayPointInvest: 'PayPayポイント運用',
     gPoint: 'Gポイント',
     jrCupo: 'JRキューポ',
     dotMoney: 'ドットマネー',
@@ -477,9 +477,37 @@
   const INPUT_IDS = Object.keys(ITEM_NAMES).map(key => key + 'Input');
 
   const CATEGORY_COLORS = ['#10b981', '#6366f1', '#f59e0b', '#ec4899'];
-  const CATEGORY_LABELS = ['現金', '証券', '暗号資産', 'ポイント'];
+  const CATEGORY_LABELS = ['現金', '証券', 'ゴールド', 'ポイント'];
+
+  function computeCategoryTotals(values) {
+    const v = values || {};
+    const cashTotal = (Number(v.cash) || 0) + (Number(v.morimori) || 0) + (Number(v.nissay) || 0);
+    const secTotal = (Number(v.ideco) || 0) + (Number(v.monex) || 0) + (Number(v.nikko) || 0) +
+                     (Number(v.sawakami) || 0) + (Number(v.connect) || 0) + (Number(v.otherSec) || 0);
+    const goldTotal = (Number(v.mufg) || 0) + (Number(v.paypay) || 0) + (Number(v.paypayPointInvest) || 0) +
+                      (Number(v.btcMercari) || 0) + (Number(v.btcBitpoint) || 0);
+    const pointTotal = (Number(v.dPoint) || 0) + (Number(v.dPointInvest) || 0) + (Number(v.vPoint) || 0) +
+                       (Number(v.vPointInvest) || 0) + (Number(v.rakutenLimited) || 0) + (Number(v.pontaPoint) || 0) +
+                       (Number(v.pontaPointInvest) || 0) + (Number(v.gPoint) || 0) + (Number(v.jrCupo) || 0) +
+                       (Number(v.dotMoney) || 0) + (Number(v.pex) || 0) + (Number(v.powl) || 0) +
+                       (Number(v.hapitasu) || 0);
+    return [cashTotal, secTotal, goldTotal, pointTotal];
+  }
+
+  function normalizeRecord(r) {
+    const details = r.details || {};
+    const categoryTotals = computeCategoryTotals(details);
+    const total = categoryTotals.reduce((a, b) => a + b, 0);
+    return {
+      ...r,
+      details,
+      categoryTotals,
+      total
+    };
+  }
 
   window.onload = async () => {
+    records = records.map(normalizeRecord);
     document.getElementById('dateInput').value = new Date().toISOString().split('T')[0];
     initCharts();
     updateUI();
@@ -504,7 +532,9 @@
       const res = await fetch(GAS_WEB_APP_URL, { method: 'GET' });
       const data = await res.json();
       if (data && data.ok && Array.isArray(data.records)) {
-        records = data.records.sort((a, b) => new Date(a.date) - new Date(b.date));
+        records = data.records
+          .map(normalizeRecord)
+          .sort((a, b) => new Date(a.date) - new Date(b.date));
         localStorage.setItem('family_money_records', JSON.stringify(records));
         updateUI();
         setSyncStatus('☁️ スプレッドシートと同期済み');
@@ -560,19 +590,13 @@
       values[key] = Number(document.getElementById(id).value) || 0;
     });
 
-    const cashTotal = values.cash + values.morimori + values.nissay;
-    const secTotal = values.ideco + values.paypay + values.monex + values.mufg + values.nikko + values.sawakami + values.connect + values.otherSec;
-    const cryptoTotal = values.btcMercari + values.btcBitpoint;
-    const pointTotal = values.dPoint + values.dPointInvest + values.vPoint + values.vPointInvest +
-                       values.rakutenLimited + values.pontaPoint + values.pontaPointInvest + values.paypayPointInvest +
-                       values.gPoint + values.jrCupo + values.dotMoney + values.pex + values.powl + values.hapitasu;
-
-    const total = cashTotal + secTotal + cryptoTotal + pointTotal;
+    const categoryTotals = computeCategoryTotals(values);
+    const total = categoryTotals.reduce((a, b) => a + b, 0);
 
     const recordData = {
       id: Date.now(),
       date,
-      categoryTotals: [cashTotal, secTotal, cryptoTotal, pointTotal],
+      categoryTotals,
       details: values,
       total
     };
@@ -634,221 +658,4 @@
     const adviceTextElem = document.getElementById('adviceText');
 
     if (records.length === 0) {
-      document.getElementById('totalBalance').innerText = '¥0';
-      latestDiffElem.innerHTML = '前回比: -';
-      latestDiffElem.className = 'diff-display diff-zero';
-      adviceTextElem.innerText = 'データを入力すると、ここにあなた向けのアドバイスが表示されます。';
-      updatePieChart([0, 0, 0, 0]);
-      updateLineChart([], []);
-      return;
-    }
-
-    const latest = records[records.length - 1];
-    document.getElementById('totalBalance').innerText = '¥' + latest.total.toLocaleString();
-
-    let latestDiffText = '-';
-    let latestDiffClass = 'diff-zero';
-    if (records.length >= 2) {
-      const previous = records[records.length - 2];
-      const diff = latest.total - previous.total;
-      const percent = previous.total > 0 ? ((diff / previous.total) * 100).toFixed(2) : 0;
-
-      if (diff > 0) {
-        latestDiffText = `前回比: +¥${diff.toLocaleString()} (+${percent}%)`;
-        latestDiffClass = 'diff-display diff-plus';
-      } else if (diff < 0) {
-        latestDiffText = `前回比: -¥${Math.abs(diff).toLocaleString()} (${percent}%)`;
-        latestDiffClass = 'diff-display diff-minus';
-      } else {
-        latestDiffText = '前回比: ±¥0 (0.00%)';
-        latestDiffClass = 'diff-display diff-zero';
-      }
-    } else {
-      latestDiffText = '初回の記録';
-      latestDiffClass = 'diff-display diff-zero';
-    }
-    latestDiffElem.innerHTML = latestDiffText;
-    latestDiffElem.className = latestDiffClass;
-
-    generateAdvice(latest, records.length >= 2 ? records[records.length - 2] : null);
-
-    [...records].reverse().forEach((r) => {
-      const li = document.createElement('li');
-      li.className = 'history-item';
-
-      const originalIndex = records.findIndex(item => item.id === r.id);
-      let diffHtml = '';
-      let breakdownRowsHtml = '';
-
-      if (originalIndex > 0) {
-        const prevRecord = records[originalIndex - 1];
-        const diffVal = r.total - prevRecord.total;
-        const percentVal = prevRecord.total > 0 ? ((diffVal / prevRecord.total) * 100).toFixed(2) : 0;
-
-        if (diffVal > 0) {
-          diffHtml = `<span class="history-diff diff-plus">+¥${diffVal.toLocaleString()} (+${percentVal}%)</span>`;
-        } else if (diffVal < 0) {
-          diffHtml = `<span class="history-diff diff-minus">-¥${Math.abs(diffVal).toLocaleString()} (${percentVal}%)</span>`;
-        } else {
-          diffHtml = `<span class="history-diff diff-zero">±¥0 (0.00%)</span>`;
-        }
-
-        let changesCount = 0;
-        for (let key in ITEM_NAMES) {
-          const currentVal = r.details[key] || 0;
-          const prevVal = prevRecord.details[key] || 0;
-          const itemDiff = currentVal - prevVal;
-          if (itemDiff !== 0) {
-            changesCount++;
-            const signClass = itemDiff > 0 ? 'diff-plus' : 'diff-minus';
-            const signText = itemDiff > 0 ? `+¥${itemDiff.toLocaleString()}` : `-¥${Math.abs(itemDiff).toLocaleString()}`;
-            breakdownRowsHtml += `
-              <div class="breakdown-row">
-                <span>${ITEM_NAMES[key]}</span>
-                <span class="${signClass}" style="font-weight: bold;">${signText}</span>
-              </div>
-            `;
-          }
-        }
-        if (changesCount === 0) {
-          breakdownRowsHtml = '<div style="text-align: center; color: var(--text-sub);">変動なし</div>';
-        }
-      } else {
-        diffHtml = `<span class="history-diff diff-zero">初回</span>`;
-        breakdownRowsHtml = '<div style="text-align: center; color: var(--text-sub);">初回の記録データです</div>';
-      }
-
-      const catSum = r.categoryTotals || [0, 0, 0, 0];
-      const detailsText = `現金:¥${(catSum[0]||0).toLocaleString()} / 証券:¥${(catSum[1]||0).toLocaleString()} / 暗号:¥${(catSum[2]||0).toLocaleString()} / pt:¥${(catSum[3]||0).toLocaleString()}`;
-
-      li.innerHTML = `
-        <div class="history-header">
-          <span class="history-date">📅 ${r.date}</span>
-          <div class="history-right">
-            <div class="history-amount-row">
-              <span class="history-amount">¥${r.total.toLocaleString()}</span>
-              ${diffHtml}
-            </div>
-            <div class="history-buttons">
-              <button class="action-btn edit-btn" onclick="loadRecordToForm(${r.id})">編集</button>
-              <button class="action-btn del-btn" onclick="deleteRecord(${r.id})">削除</button>
-            </div>
-          </div>
-        </div>
-        <div class="history-details">${detailsText}</div>
-        <button class="history-details-toggle" onclick="toggleDetails(${r.id})">🔍 前回からの項目別内訳を見る</button>
-        <div class="history-details-box" id="details-box-${r.id}">
-          ${breakdownRowsHtml}
-        </div>
-      `;
-      historyList.appendChild(li);
-    });
-
-    updatePieChart(latest.categoryTotals);
-    updateLineChart(records.map(r => r.date), records.map(r => r.total));
-  }
-
-  function generateAdvice(latest, prev) {
-    const [cash, sec, crypto, point] = latest.categoryTotals;
-    const total = latest.total;
-    if (total === 0) {
-      document.getElementById('adviceText').innerText = '資産額を入力すると、ここにポートフォリオ診断が表示されます。';
-      return;
-    }
-
-    const cashRatio = (cash / total) * 100;
-    const secRatio = (sec / total) * 100;
-
-    let advice = `現在の総資産は ¥${total.toLocaleString()} です。`;
-
-    if (cashRatio > 70) {
-      advice += `現金比率が ${cashRatio.toFixed(1)}% と高めです。生活防衛資金を確保しつつ、つみたて投資などを活用して証券への投資比率を高めると効率的な資産形成につながります。`;
-    } else if (secRatio > 50) {
-      advice += `証券（投資信託や株など）の比率が ${secRatio.toFixed(1)}% としっかり運用されています！複利の効果を活かして長期目線で継続していきましょう。`;
-    } else {
-      advice += `現金と証券・ポイントがバランスよく配置されています。定期的な積立と見直しを続けましょう。`;
-    }
-
-    if (prev) {
-      const diff = total - prev.total;
-      if (diff > 0) {
-        advice += ` 前回記録時より +¥${diff.toLocaleString()} 増加しています。この調子で資産を育てていきましょう！`;
-      } else if (diff < 0) {
-        advice += ` 前回記録時より -¥${Math.abs(diff).toLocaleString()} 変動（減少）が見られます。市場の波に一喜一憂せず、淡々と継続することが大切です。`;
-      }
-    }
-
-    document.getElementById('adviceText').innerText = advice;
-  }
-
-  function initCharts() {
-    const ctxPie = document.getElementById('pieChart').getContext('2d');
-    pieChart = new Chart(ctxPie, {
-      type: 'doughnut',
-      data: {
-        labels: CATEGORY_LABELS,
-        datasets: [{
-          data: [0, 0, 0, 0],
-          backgroundColor: CATEGORY_COLORS
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { position: 'bottom', labels: { boxWidth: 14, font: { size: 12 } } },
-          datalabels: {
-            color: '#ffffff',
-            font: { weight: 'bold', size: 12 },
-            formatter: (value, context) => {
-              const sum = context.dataset.data.reduce((a, b) => a + b, 0);
-              if (sum === 0 || value === 0) return '';
-              const percentage = ((value / sum) * 100).toFixed(1) + '%';
-              return percentage;
-            }
-          }
-        }
-      }
-    });
-
-    const ctxLine = document.getElementById('lineChart').getContext('2d');
-    lineChart = new Chart(ctxLine, {
-      type: 'line',
-      data: {
-        labels: [],
-        datasets: [{
-          label: '総資産額',
-          data: [],
-          borderColor: '#2563eb',
-          backgroundColor: 'rgba(37, 99, 235, 0.1)',
-          fill: true,
-          tension: 0.3
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          datalabels: { display: false }
-        },
-        scales: {
-          y: { beginAtZero: false }
-        }
-      }
-    });
-  }
-
-  function updatePieChart(categoryData) {
-    pieChart.data.datasets[0].data = categoryData;
-    pieChart.update();
-  }
-
-  function updateLineChart(labels, data) {
-    lineChart.data.labels = labels;
-    lineChart.data.datasets[0].data = data;
-    lineChart.update();
-  }
-</script>
-
-</body>
-</html>
+      document.getElementById('totalBalance').innerText = '¥
