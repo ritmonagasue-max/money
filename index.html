@@ -84,14 +84,29 @@
       background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
       border: 1px solid #bfdbfe;
     }
+    .advice-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
     .advice-title {
       font-size: 13px;
       font-weight: bold;
       color: #1e40af;
-      margin-bottom: 6px;
       display: flex;
       align-items: center;
       gap: 6px;
+    }
+    .advice-refresh-btn {
+      background: #ffffff;
+      color: #1e40af;
+      border: 1px solid #93c5fd;
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
     }
     .advice-text {
       font-size: 13px;
@@ -291,7 +306,10 @@
 <div class="container">
   <!-- 資産形成アドバイスカード -->
   <div class="card advice-card">
-    <div class="advice-title">💡 資産形成アドバイス</div>
+    <div class="advice-header">
+      <div class="advice-title">💡 資産形成アドバイス</div>
+      <button type="button" class="advice-refresh-btn" id="adviceRefreshBtn" onclick="requestAiAdvice(true)">🔄 AI更新</button>
+    </div>
     <div class="advice-text" id="adviceText">データを入力すると、ここにあなた向けのアドバイスが表示されます。</div>
   </div>
 
@@ -499,17 +517,18 @@
 </div>
 
 <script>
-  const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyGjHFPPBrYynLmncyR-ucc7AL5hPdnpeMtXUaEkGQGjnKllfO2ta821Ehv3HDoXmBU2g/exec';
+  const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwBGdCnPRhvbybvMcc3qzjk3abVmNvdP_XlpO1CKtEq4rh6wAdPowJqRQqafcjKvEKjIA/exec';
 
   const INITIAL_SEED_RECORDS = [{"id":1795866991958,"date":"2026-11-22","categoryTotals":[4541185,6370259,127575,2297730,0],"details":{"cash":2716046,"morimori":1615139,"nissay":210000,"ideco":573748,"paypay":291320,"monex":81000,"mufg":371859,"nikko":45354,"sawakami":30933,"connect":20000,"otherSec":4956045,"btcMercari":50817,"btcBitpoint":76758,"dPoint":431715,"dPointInvest":1246527,"vPoint":109914,"vPointInvest":221836,"rakutenLimited":10398,"pontaPoint":2259,"pontaPointInvest":12122,"paypayPointInvest":84270,"gPoint":0,"jrCupo":44002,"dotMoney":20,"pex":6000,"powl":49000,"hapitasu":79667,"pokeca":0,"inventory":0},"total":13336749}];
 
-  // Chart.js の DataLabelsプラグインを登録
   if (window.Chart && window.ChartDataLabels) {
     Chart.register(ChartDataLabels);
   }
 
   let records = JSON.parse(localStorage.getItem('family_money_records') || '[]');
   let pieChart, lineChart;
+  let lastAdviceSignature = '';
+  let isFetchingAdvice = false;
 
   const ITEM_NAMES = {
     cash: '現金手元・口座',
@@ -846,7 +865,8 @@
     latestDiffElem.innerHTML = latestDiffText;
     latestDiffElem.className = latestDiffClass;
 
-    generateAdvice(latest, records.length >= 2 ? normalizeRecord(records[records.length - 2]) : null);
+    const prevRecord = records.length >= 2 ? normalizeRecord(records[records.length - 2]) : null;
+    generateAdvice(latest, prevRecord);
 
     [...records].reverse().forEach((rawR) => {
       const r = normalizeRecord(rawR);
@@ -858,9 +878,9 @@
       let breakdownRowsHtml = '';
 
       if (originalIndex > 0) {
-        const prevRecord = normalizeRecord(records[originalIndex - 1]);
-        const diffVal = r.total - prevRecord.total;
-        const percentVal = prevRecord.total > 0 ? ((diffVal / prevRecord.total) * 100).toFixed(2) : 0;
+        const prevRec = normalizeRecord(records[originalIndex - 1]);
+        const diffVal = r.total - prevRec.total;
+        const percentVal = prevRec.total > 0 ? ((diffVal / prevRec.total) * 100).toFixed(2) : 0;
 
         if (diffVal > 0) {
           diffHtml = `<span class="history-diff diff-plus">+¥${diffVal.toLocaleString()} (+${percentVal}%)</span>`;
@@ -873,7 +893,7 @@
         let changesCount = 0;
         for (let key in ITEM_NAMES) {
           const currentVal = Number(r.details[key]) || 0;
-          const prevVal = Number(prevRecord.details[key]) || 0;
+          const prevVal = Number(prevRec.details[key]) || 0;
           const itemDiff = currentVal - prevVal;
           if (itemDiff !== 0) {
             changesCount++;
@@ -928,12 +948,11 @@
     updateLineChart(records.map(r => r.date), records.map(r => normalizeRecord(r).total));
   }
 
-  function generateAdvice(latest, prev) {
+  function buildFallbackAdvice(latest, prev) {
     const [cash, sec, gold, point, physical] = latest.categoryTotals;
     const total = latest.total;
     if (total === 0) {
-      document.getElementById('adviceText').innerText = '資産額を入力すると、ここにポートフォリオ診断が表示されます。';
-      return;
+      return '資産額を入力すると、ここにポートフォリオ診断が表示されます。';
     }
 
     const cashRatio = (cash / total) * 100;
@@ -951,19 +970,106 @@
     }
 
     if (physical > 0) {
-      advice += ` 現物資産（ポケカ・仕入れ商品）は ¥${physical.toLocaleString()}（${physicalRatio.toFixed(1)}%）です。在庫回転や価格変動も踏まえて現金とのバランスを意識しましょう。`;
+      advice += ` 現物資産（ポケカ・仕入れ商品）は ¥${physical.toLocaleString()}（${physicalRatio.toFixed(1)}%）です。`;
     }
 
     if (prev) {
       const diff = total - prev.total;
       if (diff > 0) {
-        advice += ` 前回記録時より +¥${diff.toLocaleString()} 増加しています。この調子で資産を育てていきましょう！`;
+        advice += ` 前回記録時より +¥${diff.toLocaleString()} 増加しています。`;
       } else if (diff < 0) {
-        advice += ` 前回記録時より -¥${Math.abs(diff).toLocaleString()} 変動（減少）が見られます。市場の波に一喜一憂せず、淡々と継続することが大切です。`;
+        advice += ` 前回記録時より -¥${Math.abs(diff).toLocaleString()} 減少しています。`;
       }
     }
 
-    document.getElementById('adviceText').innerText = advice;
+    return advice;
+  }
+
+  function buildAdvicePayload(latest, prev) {
+    const [cash, sec, gold, point, physical] = latest.categoryTotals;
+    const total = latest.total;
+    const itemChanges = [];
+
+    if (prev) {
+      for (const key in ITEM_NAMES) {
+        const cur = Number(latest.details[key]) || 0;
+        const old = Number(prev.details[key]) || 0;
+        const diff = cur - old;
+        if (diff !== 0) {
+          itemChanges.push({ name: ITEM_NAMES[key], prev: old, current: cur, diff });
+        }
+      }
+      itemChanges.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+    }
+
+    return {
+      date: latest.date,
+      total,
+      previousDate: prev ? prev.date : null,
+      totalDiff: prev ? total - prev.total : null,
+      categories: {
+        cash: { amount: cash, ratio: total ? Number(((cash / total) * 100).toFixed(1)) : 0 },
+        securities: { amount: sec, ratio: total ? Number(((sec / total) * 100).toFixed(1)) : 0 },
+        gold: { amount: gold, ratio: total ? Number(((gold / total) * 100).toFixed(1)) : 0 },
+        points: { amount: point, ratio: total ? Number(((point / total) * 100).toFixed(1)) : 0 },
+        physical: { amount: physical, ratio: total ? Number(((physical / total) * 100).toFixed(1)) : 0 }
+      },
+      topChanges: itemChanges.slice(0, 5)
+    };
+  }
+
+  function generateAdvice(latest, prev) {
+    const adviceTextElem = document.getElementById('adviceText');
+    const fallback = buildFallbackAdvice(latest, prev);
+    adviceTextElem.innerText = fallback;
+
+    if (!latest || latest.total === 0 || !isCloudConfigured()) return;
+
+    const payload = buildAdvicePayload(latest, prev);
+    const signature = JSON.stringify(payload);
+    if (signature !== lastAdviceSignature) {
+      requestAiAdvice(false, payload, signature);
+    }
+  }
+
+  async function requestAiAdvice(force = false, customPayload = null, customSignature = null) {
+    if (records.length === 0 || !isCloudConfigured() || isFetchingAdvice) return;
+
+    const latest = normalizeRecord(records[records.length - 1]);
+    const prev = records.length >= 2 ? normalizeRecord(records[records.length - 2]) : null;
+    const payload = customPayload || buildAdvicePayload(latest, prev);
+    const signature = customSignature || JSON.stringify(payload);
+
+    if (!force && signature === lastAdviceSignature) return;
+
+    const btn = document.getElementById('adviceRefreshBtn');
+    const adviceTextElem = document.getElementById('adviceText');
+    isFetchingAdvice = true;
+    if (btn) {
+      btn.disabled = true;
+      btn.innerText = '生成中...';
+    }
+
+    try {
+      const res = await fetch(GAS_WEB_APP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'advice', payload })
+      });
+      const data = await res.json();
+      if (data && data.ok && data.advice) {
+        adviceTextElem.innerText = data.advice;
+        lastAdviceSignature = signature;
+      }
+    } catch (err) {
+      // 失敗時はローカル計算のアドバイスを維持
+    } finally {
+      isFetchingAdvice = false;
+      if (btn) {
+        btn.disabled = false;
+        btn.innerText = '🔄 AI更新';
+      }
+    }
   }
 
   function initCharts() {
