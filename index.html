@@ -89,6 +89,7 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 6px;
+      gap: 8px;
     }
     .advice-title {
       font-size: 13px;
@@ -103,7 +104,7 @@
       color: #1e40af;
       border: 1px solid #93c5fd;
       border-radius: 8px;
-      padding: 4px 8px;
+      padding: 4px 10px;
       font-size: 11px;
       font-weight: bold;
       cursor: pointer;
@@ -309,9 +310,9 @@
   <div class="card advice-card">
     <div class="advice-header">
       <div class="advice-title">💡 資産形成アドバイス</div>
-      <button type="button" class="advice-refresh-btn" id="adviceRefreshBtn" onclick="requestAiAdvice(true)">🔄 AI更新</button>
+      <button type="button" class="advice-refresh-btn" onclick="refreshAdviceFromGemini()">🔄 AI更新</button>
     </div>
-    <div class="advice-text" id="adviceText">データを入力すると、ここにあなた向けのアドバイスが表示されます。</div>
+    <div class="advice-text" id="adviceText">合計資産: ¥0</div>
   </div>
 
   <div class="card">
@@ -518,7 +519,7 @@
 </div>
 
 <script>
-  const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxSt70-52udvan8EeraqxkhmzLJZU0m0eISDMIQzb8CRbpxeojFhEhtTUCi5eFEfMJ3-g/exec';
+  const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzUUZm1X5XkWKM414Mj6G8yaFDgXdFe1uPwSi-chWH4CGyB8CQnQ0lNvqumEm8Dbl6BGQ/exec';
 
   const INITIAL_SEED_RECORDS = [{"id":1795866991958,"date":"2026-11-22","categoryTotals":[4541185,6370259,127575,2297730,0],"details":{"cash":2716046,"morimori":1615139,"nissay":210000,"ideco":573748,"paypay":291320,"monex":81000,"mufg":371859,"nikko":45354,"sawakami":30933,"connect":20000,"otherSec":4956045,"btcMercari":50817,"btcBitpoint":76758,"dPoint":431715,"dPointInvest":1246527,"vPoint":109914,"vPointInvest":221836,"rakutenLimited":10398,"pontaPoint":2259,"pontaPointInvest":12122,"paypayPointInvest":84270,"gPoint":0,"jrCupo":44002,"dotMoney":20,"pex":6000,"powl":49000,"hapitasu":79667,"pokeca":0,"inventory":0},"total":13336749}];
 
@@ -528,8 +529,6 @@
 
   let records = JSON.parse(localStorage.getItem('family_money_records') || '[]');
   let pieChart, lineChart;
-  let lastAdviceSignature = '';
-  let isFetchingAdvice = false;
 
   const ITEM_NAMES = {
     cash: '現金手元・口座',
@@ -823,17 +822,85 @@
     box.classList.toggle('open');
   }
 
+  function getTotalOnlyComment(latest) {
+    const total = latest ? latest.total : 0;
+    return `合計資産: ¥${total.toLocaleString()}`;
+  }
+
+  function buildAdvicePayload(latest, prev) {
+    const [cash, sec, gold, point, physical] = latest.categoryTotals;
+    const total = latest.total || 1;
+    const topChanges = [];
+    if (prev) {
+      for (const key in ITEM_NAMES) {
+        const diff = (Number(latest.details[key]) || 0) - (Number(prev.details[key]) || 0);
+        if (diff !== 0) {
+          topChanges.push({ name: ITEM_NAMES[key], diff });
+        }
+      }
+      topChanges.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+    }
+    return {
+      date: latest.date,
+      total: latest.total,
+      previousDate: prev ? prev.date : null,
+      totalDiff: prev ? latest.total - prev.total : 0,
+      categories: {
+        cash: { amount: cash, ratio: Number(((cash / total) * 100).toFixed(1)) },
+        securities: { amount: sec, ratio: Number(((sec / total) * 100).toFixed(1)) },
+        gold: { amount: gold, ratio: Number(((gold / total) * 100).toFixed(1)) },
+        points: { amount: point, ratio: Number(((point / total) * 100).toFixed(1)) },
+        physical: { amount: physical, ratio: Number(((physical / total) * 100).toFixed(1)) }
+      },
+      topChanges: topChanges.slice(0, 5)
+    };
+  }
+
+  async function refreshAdviceFromGemini() {
+    const adviceTextElem = document.getElementById('adviceText');
+    if (records.length === 0) {
+      adviceTextElem.innerText = getTotalOnlyComment(null);
+      return;
+    }
+    const latest = normalizeRecord(records[records.length - 1]);
+    const prev = records.length >= 2 ? normalizeRecord(records[records.length - 2]) : null;
+
+    if (!isCloudConfigured()) {
+      adviceTextElem.innerText = getTotalOnlyComment(latest);
+      return;
+    }
+
+    adviceTextElem.innerText = 'AI更新中...';
+    try {
+      const res = await fetch(GAS_WEB_APP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'advice',
+          payload: buildAdvicePayload(latest, prev)
+        })
+      });
+      const data = await res.json();
+      if (data && data.ok && data.advice) {
+        adviceTextElem.innerText = data.advice;
+      } else {
+        adviceTextElem.innerText = 'Gemini体調不良';
+      }
+    } catch (err) {
+      adviceTextElem.innerText = 'Gemini体調不良';
+    }
+  }
+
   function updateUI() {
     const historyList = document.getElementById('historyList');
     historyList.innerHTML = '';
     const latestDiffElem = document.getElementById('latestDiff');
-    const adviceTextElem = document.getElementById('adviceText');
 
     if (records.length === 0) {
       document.getElementById('totalBalance').innerText = '¥0';
       latestDiffElem.innerHTML = '前回比: -';
       latestDiffElem.className = 'diff-display diff-zero';
-      adviceTextElem.innerText = 'データを入力すると、ここにあなた向けのアドバイスが表示されます。';
+      document.getElementById('adviceText').innerText = getTotalOnlyComment(null);
       updatePieChart([0, 0, 0, 0, 0]);
       updateLineChart([], []);
       return;
@@ -841,6 +908,7 @@
 
     const latest = normalizeRecord(records[records.length - 1]);
     document.getElementById('totalBalance').innerText = '¥' + latest.total.toLocaleString();
+    document.getElementById('adviceText').innerText = getTotalOnlyComment(latest);
 
     let latestDiffText = '-';
     let latestDiffClass = 'diff-zero';
@@ -865,9 +933,6 @@
     }
     latestDiffElem.innerHTML = latestDiffText;
     latestDiffElem.className = latestDiffClass;
-
-    const prevRecord = records.length >= 2 ? normalizeRecord(records[records.length - 2]) : null;
-    generateAdvice(latest, prevRecord);
 
     [...records].reverse().forEach((rawR) => {
       const r = normalizeRecord(rawR);
@@ -947,149 +1012,6 @@
 
     updatePieChart(latest.categoryTotals);
     updateLineChart(records.map(r => r.date), records.map(r => normalizeRecord(r).total));
-  }
-
-  function buildFallbackAdvice(latest, prev) {
-    const [cash, sec, gold, point, physical] = latest.categoryTotals;
-    const total = latest.total;
-    if (total === 0) {
-      return '資産額を入力すると、ここにポートフォリオ診断が表示されます。';
-    }
-
-    const cashRatio = (cash / total) * 100;
-    const secRatio = (sec / total) * 100;
-    const physicalRatio = (physical / total) * 100;
-
-    let advice = `現在の総資産は ¥${total.toLocaleString()} です。`;
-
-    if (cashRatio > 70) {
-      advice += `現金比率が ${cashRatio.toFixed(1)}% と高めです。生活防衛資金を確保しつつ、つみたて投資などを活用して証券への投資比率を高めると効率的な資産形成につながります。`;
-    } else if (secRatio > 50) {
-      advice += `証券（投資信託や株など）の比率が ${secRatio.toFixed(1)}% としっかり運用されています！複利の効果を活かして長期目線で継続していきましょう。`;
-    } else {
-      advice += `現金と証券・ゴールド・ポイント・現物資産がバランスよく配置されています。`;
-    }
-
-    if (physical > 0) {
-      advice += ` 現物資産（ポケカ・仕入れ商品）は ¥${physical.toLocaleString()}（${physicalRatio.toFixed(1)}%）です。`;
-    }
-
-    if (prev) {
-      const diff = total - prev.total;
-      if (diff > 0) {
-        advice += ` 前回記録時より +¥${diff.toLocaleString()} 増加しています。`;
-      } else if (diff < 0) {
-        advice += ` 前回記録時より -¥${Math.abs(diff).toLocaleString()} 減少しています。`;
-      }
-    }
-
-    return advice;
-  }
-
-  function buildAdvicePayload(latest, prev) {
-    const [cash, sec, gold, point, physical] = latest.categoryTotals;
-    const total = latest.total;
-    const itemChanges = [];
-
-    if (prev) {
-      for (const key in ITEM_NAMES) {
-        const cur = Number(latest.details[key]) || 0;
-        const old = Number(prev.details[key]) || 0;
-        const diff = cur - old;
-        if (diff !== 0) {
-          itemChanges.push({ name: ITEM_NAMES[key], prev: old, current: cur, diff });
-        }
-      }
-      itemChanges.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
-    }
-
-    return {
-      date: latest.date,
-      total,
-      previousDate: prev ? prev.date : null,
-      totalDiff: prev ? total - prev.total : null,
-      categories: {
-        cash: { amount: cash, ratio: total ? Number(((cash / total) * 100).toFixed(1)) : 0 },
-        securities: { amount: sec, ratio: total ? Number(((sec / total) * 100).toFixed(1)) : 0 },
-        gold: { amount: gold, ratio: total ? Number(((gold / total) * 100).toFixed(1)) : 0 },
-        points: { amount: point, ratio: total ? Number(((point / total) * 100).toFixed(1)) : 0 },
-        physical: { amount: physical, ratio: total ? Number(((physical / total) * 100).toFixed(1)) : 0 }
-      },
-      topChanges: itemChanges.slice(0, 5)
-    };
-  }
-
-  function generateAdvice(latest, prev) {
-    const adviceTextElem = document.getElementById('adviceText');
-    const fallback = buildFallbackAdvice(latest, prev);
-    adviceTextElem.innerText = fallback;
-
-    if (!latest || latest.total === 0 || !isCloudConfigured()) return;
-
-    const payload = buildAdvicePayload(latest, prev);
-    const signature = JSON.stringify(payload);
-    if (signature !== lastAdviceSignature) {
-      requestAiAdvice(false, payload, signature);
-    }
-  }
-
-  async function requestAiAdvice(force = false, customPayload = null, customSignature = null) {
-    const adviceTextElem = document.getElementById('adviceText');
-    const btn = document.getElementById('adviceRefreshBtn');
-
-    if (records.length === 0) {
-      adviceTextElem.innerText = 'まだ記録データがないため、AIアドバイスを生成できません。';
-      return;
-    }
-    if (!isCloudConfigured()) {
-      adviceTextElem.innerText = 'GASのWebアプリURLが設定されていません。';
-      return;
-    }
-    if (isFetchingAdvice) return;
-
-    const latest = normalizeRecord(records[records.length - 1]);
-    const prev = records.length >= 2 ? normalizeRecord(records[records.length - 2]) : null;
-    const payload = customPayload || buildAdvicePayload(latest, prev);
-    const signature = customSignature || JSON.stringify(payload);
-
-    if (!force && signature === lastAdviceSignature) return;
-
-    isFetchingAdvice = true;
-    if (btn) {
-      btn.disabled = true;
-      btn.innerText = '生成中...';
-    }
-
-    try {
-      const res = await fetch(GAS_WEB_APP_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'advice', payload })
-      });
-      const rawText = await res.text();
-      let data;
-      try {
-        data = JSON.parse(rawText);
-      } catch (e) {
-        throw new Error('GASの応答がJSONではありません: ' + rawText.slice(0, 80));
-      }
-
-      if (data && data.ok && data.advice) {
-        adviceTextElem.innerText = data.advice;
-        lastAdviceSignature = signature;
-      } else {
-        const errMsg = (data && data.error) ? data.error : 'GASからok:falseが返りました';
-        adviceTextElem.innerText = buildFallbackAdvice(latest, prev) + `\n（AI更新エラー: ${errMsg}）`;
-      }
-    } catch (err) {
-      adviceTextElem.innerText = buildFallbackAdvice(latest, prev) + `\n（AI通信エラー: ${err.message}）`;
-    } finally {
-      isFetchingAdvice = false;
-      if (btn) {
-        btn.disabled = false;
-        btn.innerText = '🔄 AI更新';
-      }
-    }
   }
 
   function initCharts() {
