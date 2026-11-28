@@ -112,6 +112,7 @@
       font-size: 13px;
       color: #1e3a8a;
       line-height: 1.5;
+      white-space: pre-line;
     }
 
     /* アコーディオン（折りたたみ）用スタイル */
@@ -517,7 +518,7 @@
 </div>
 
 <script>
-  const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwBGdCnPRhvbybvMcc3qzjk3abVmNvdP_XlpO1CKtEq4rh6wAdPowJqRQqafcjKvEKjIA/exec';
+  const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwUkeNjkvpKmreouuJP8mjoqontWTlN1kmPaJv8y54_C0N-P8YSOmziuXTAdNGfcg_JjQ/exec';
 
   const INITIAL_SEED_RECORDS = [{"id":1795866991958,"date":"2026-11-22","categoryTotals":[4541185,6370259,127575,2297730,0],"details":{"cash":2716046,"morimori":1615139,"nissay":210000,"ideco":573748,"paypay":291320,"monex":81000,"mufg":371859,"nikko":45354,"sawakami":30933,"connect":20000,"otherSec":4956045,"btcMercari":50817,"btcBitpoint":76758,"dPoint":431715,"dPointInvest":1246527,"vPoint":109914,"vPointInvest":221836,"rakutenLimited":10398,"pontaPoint":2259,"pontaPointInvest":12122,"paypayPointInvest":84270,"gPoint":0,"jrCupo":44002,"dotMoney":20,"pex":6000,"powl":49000,"hapitasu":79667,"pokeca":0,"inventory":0},"total":13336749}];
 
@@ -1033,7 +1034,18 @@
   }
 
   async function requestAiAdvice(force = false, customPayload = null, customSignature = null) {
-    if (records.length === 0 || !isCloudConfigured() || isFetchingAdvice) return;
+    const adviceTextElem = document.getElementById('adviceText');
+    const btn = document.getElementById('adviceRefreshBtn');
+
+    if (records.length === 0) {
+      adviceTextElem.innerText = 'まだ記録データがないため、AIアドバイスを生成できません。';
+      return;
+    }
+    if (!isCloudConfigured()) {
+      adviceTextElem.innerText = 'GASのWebアプリURLが設定されていません。';
+      return;
+    }
+    if (isFetchingAdvice) return;
 
     const latest = normalizeRecord(records[records.length - 1]);
     const prev = records.length >= 2 ? normalizeRecord(records[records.length - 2]) : null;
@@ -1042,8 +1054,6 @@
 
     if (!force && signature === lastAdviceSignature) return;
 
-    const btn = document.getElementById('adviceRefreshBtn');
-    const adviceTextElem = document.getElementById('adviceText');
     isFetchingAdvice = true;
     if (btn) {
       btn.disabled = true;
@@ -1056,13 +1066,23 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ action: 'advice', payload })
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data;
+      try {
+        data = JSON.parse(rawText);
+      } catch (e) {
+        throw new Error('GASの応答がJSONではありません: ' + rawText.slice(0, 80));
+      }
+
       if (data && data.ok && data.advice) {
         adviceTextElem.innerText = data.advice;
         lastAdviceSignature = signature;
+      } else {
+        const errMsg = (data && data.error) ? data.error : 'GASからok:falseが返りました';
+        adviceTextElem.innerText = buildFallbackAdvice(latest, prev) + `\n（AI更新エラー: ${errMsg}）`;
       }
     } catch (err) {
-      // 失敗時はローカル計算のアドバイスを維持
+      adviceTextElem.innerText = buildFallbackAdvice(latest, prev) + `\n（AI通信エラー: ${err.message}）`;
     } finally {
       isFetchingAdvice = false;
       if (btn) {
