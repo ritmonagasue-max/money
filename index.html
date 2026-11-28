@@ -394,10 +394,6 @@
           <input type="number" id="paypayInput" placeholder="0" inputmode="numeric">
         </div>
         <div class="input-row">
-          <label style="color: #d97706;">PayPayポイント運用</label>
-          <input type="number" id="paypayPointInvestInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
           <label style="color: #d97706;">BTC (メルカリ)</label>
           <input type="number" id="btcMercariInput" placeholder="0" inputmode="numeric">
         </div>
@@ -413,16 +409,8 @@
           <input type="number" id="dPointInput" placeholder="0" inputmode="numeric">
         </div>
         <div class="input-row">
-          <label style="color: #ec4899;">dポイント運用</label>
-          <input type="number" id="dPointInvestInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
           <label style="color: #ec4899;">Vポイント</label>
           <input type="number" id="vPointInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">Vポイント運用</label>
-          <input type="number" id="vPointInvestInput" placeholder="0" inputmode="numeric">
         </div>
         <div class="input-row">
           <label style="color: #ec4899;">楽天期間限定pt</label>
@@ -431,10 +419,6 @@
         <div class="input-row">
           <label style="color: #ec4899;">Pontaポイント</label>
           <input type="number" id="pontaPointInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">Pontaポイント運用</label>
-          <input type="number" id="pontaPointInvestInput" placeholder="0" inputmode="numeric">
         </div>
         <div class="input-row">
           <label style="color: #ec4899;">Gポイント</label>
@@ -477,6 +461,25 @@
           <input type="number" id="anaMileInput" placeholder="0" inputmode="numeric">
         </div>
 
+        <!-- ポイント運用カテゴリ -->
+        <div class="section-label" style="color: #0284c7;">📊 ポイント運用</div>
+        <div class="input-row">
+          <label style="color: #0284c7;">dポイント運用</label>
+          <input type="number" id="dPointInvestInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #0284c7;">Vポイント運用</label>
+          <input type="number" id="vPointInvestInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #0284c7;">Pontaポイント運用</label>
+          <input type="number" id="pontaPointInvestInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #0284c7;">PayPayポイント運用</label>
+          <input type="number" id="paypayPointInvestInput" placeholder="0" inputmode="numeric">
+        </div>
+
         <!-- 現物資産カテゴリ -->
         <div class="section-label" style="color: #7c3aed;">📦 現物資産</div>
         <div class="input-row">
@@ -499,7 +502,7 @@
   </div>
 
   <div class="card">
-    <div class="title">資産内訳（5大区分）</div>
+    <div class="title">資産内訳（6区分）</div>
     <div class="chart-box">
       <canvas id="pieChart"></canvas>
     </div>
@@ -521,7 +524,7 @@
 <script>
   const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzUUZm1X5XkWKM414Mj6G8yaFDgXdFe1uPwSi-chWH4CGyB8CQnQ0lNvqumEm8Dbl6BGQ/exec';
 
-  const INITIAL_SEED_RECORDS = [{"id":1795866991958,"date":"2026-11-22","categoryTotals":[4541185,6370259,127575,2297730,0],"details":{"cash":2716046,"morimori":1615139,"nissay":210000,"ideco":573748,"paypay":291320,"monex":81000,"mufg":371859,"nikko":45354,"sawakami":30933,"connect":20000,"otherSec":4956045,"btcMercari":50817,"btcBitpoint":76758,"dPoint":431715,"dPointInvest":1246527,"vPoint":109914,"vPointInvest":221836,"rakutenLimited":10398,"pontaPoint":2259,"pontaPointInvest":12122,"paypayPointInvest":84270,"gPoint":0,"jrCupo":44002,"dotMoney":20,"pex":6000,"powl":49000,"hapitasu":79667,"pokeca":0,"inventory":0},"total":13336749}];
+  const INITIAL_SEED_RECORDS = [{"id":1795866991958,"date":"2026-11-22","categoryTotals":[4541185,6370259,127575,933411,1364319,0],"details":{"cash":2716046,"morimori":1615139,"nissay":210000,"ideco":573748,"paypay":291320,"monex":81000,"mufg":371859,"nikko":45354,"sawakami":30933,"connect":20000,"otherSec":4956045,"btcMercari":50817,"btcBitpoint":76758,"dPoint":431715,"dPointInvest":1246527,"vPoint":109914,"vPointInvest":221836,"rakutenLimited":10398,"pontaPoint":2259,"pontaPointInvest":12122,"paypayPointInvest":84270,"gPoint":0,"jrCupo":44002,"dotMoney":20,"pex":6000,"powl":49000,"hapitasu":79667,"pokeca":0,"inventory":0},"total":13336749}];
 
   if (window.Chart && window.ChartDataLabels) {
     Chart.register(ChartDataLabels);
@@ -543,16 +546,12 @@
     otherSec: 'その他証券',
     mufg: '三菱UFJ eスマ証券',
     paypay: 'PayPay証券',
-    paypayPointInvest: 'PayPayポイント運用',
     btcMercari: 'BTC (メルカリ)',
     btcBitpoint: 'BTC (BITPOINT)',
     dPoint: 'dポイント',
-    dPointInvest: 'dポイント運用',
     vPoint: 'Vポイント',
-    vPointInvest: 'Vポイント運用',
     rakutenLimited: '楽天期間限定pt',
     pontaPoint: 'Pontaポイント',
-    pontaPointInvest: 'Pontaポイント運用',
     gPoint: 'Gポイント',
     jrCupo: 'JRキューポ',
     dotMoney: 'ドットマネー',
@@ -563,14 +562,19 @@
     globalPoint: 'グローバルポイント',
     jalMile: 'JALマイル',
     anaMile: 'ANAマイル',
+    dPointInvest: 'dポイント運用',
+    vPointInvest: 'Vポイント運用',
+    pontaPointInvest: 'Pontaポイント運用',
+    paypayPointInvest: 'PayPayポイント運用',
     pokeca: 'ポケカ',
     inventory: '仕入れ商品'
   };
 
   const INPUT_IDS = Object.keys(ITEM_NAMES).map(key => key + 'Input');
 
-  const CATEGORY_COLORS = ['#10b981', '#6366f1', '#f59e0b', '#ec4899', '#8b5cf6'];
-  const CATEGORY_LABELS = ['現金', '証券', 'ゴールド', 'ポイント', '現物資産'];
+  const CATEGORY_COLORS = ['#10b981', '#6366f1', '#f59e0b', '#ec4899', '#0284c7', '#8b5cf6'];
+  const CATEGORY_LABELS = ['現金', '証券', 'ゴールド', 'ポイント', 'ポイント運用', '現物資産'];
+  const EMPTY_CATEGORIES = [0, 0, 0, 0, 0, 0];
 
   function setInputAccordionOpen(open) {
     const content = document.getElementById('inputAccordion');
@@ -616,16 +620,18 @@
                       (Number(v.rakutenPay) || 0);
     const secTotal = (Number(v.ideco) || 0) + (Number(v.monex) || 0) + (Number(v.nikko) || 0) +
                      (Number(v.sawakami) || 0) + (Number(v.connect) || 0) + (Number(v.otherSec) || 0);
-    const goldTotal = (Number(v.mufg) || 0) + (Number(v.paypay) || 0) + (Number(v.paypayPointInvest) || 0) +
+    const goldTotal = (Number(v.mufg) || 0) + (Number(v.paypay) || 0) +
                       (Number(v.btcMercari) || 0) + (Number(v.btcBitpoint) || 0);
-    const pointTotal = (Number(v.dPoint) || 0) + (Number(v.dPointInvest) || 0) + (Number(v.vPoint) || 0) +
-                       (Number(v.vPointInvest) || 0) + (Number(v.rakutenLimited) || 0) + (Number(v.pontaPoint) || 0) +
-                       (Number(v.pontaPointInvest) || 0) + (Number(v.gPoint) || 0) + (Number(v.jrCupo) || 0) +
+    const pointTotal = (Number(v.dPoint) || 0) + (Number(v.vPoint) || 0) +
+                       (Number(v.rakutenLimited) || 0) + (Number(v.pontaPoint) || 0) +
+                       (Number(v.gPoint) || 0) + (Number(v.jrCupo) || 0) +
                        (Number(v.dotMoney) || 0) + (Number(v.pex) || 0) + (Number(v.powl) || 0) +
                        (Number(v.hapitasu) || 0) + (Number(v.saisonPoint) || 0) + (Number(v.globalPoint) || 0) +
                        (Number(v.jalMile) || 0) + (Number(v.anaMile) || 0);
+    const pointInvestTotal = (Number(v.dPointInvest) || 0) + (Number(v.vPointInvest) || 0) +
+                             (Number(v.pontaPointInvest) || 0) + (Number(v.paypayPointInvest) || 0);
     const physicalTotal = (Number(v.pokeca) || 0) + (Number(v.inventory) || 0);
-    return [cashTotal, secTotal, goldTotal, pointTotal, physicalTotal];
+    return [cashTotal, secTotal, goldTotal, pointTotal, pointInvestTotal, physicalTotal];
   }
 
   function normalizeRecord(r) {
@@ -828,7 +834,7 @@
   }
 
   function buildAdvicePayload(latest, prev) {
-    const [cash, sec, gold, point, physical] = latest.categoryTotals;
+    const [cash, sec, gold, point, pointInvest, physical] = latest.categoryTotals;
     const total = latest.total || 1;
     const topChanges = [];
     if (prev) {
@@ -850,6 +856,7 @@
         securities: { amount: sec, ratio: Number(((sec / total) * 100).toFixed(1)) },
         gold: { amount: gold, ratio: Number(((gold / total) * 100).toFixed(1)) },
         points: { amount: point, ratio: Number(((point / total) * 100).toFixed(1)) },
+        pointInvest: { amount: pointInvest, ratio: Number(((pointInvest / total) * 100).toFixed(1)) },
         physical: { amount: physical, ratio: Number(((physical / total) * 100).toFixed(1)) }
       },
       topChanges: topChanges.slice(0, 5)
@@ -901,7 +908,7 @@
       latestDiffElem.innerHTML = '前回比: -';
       latestDiffElem.className = 'diff-display diff-zero';
       document.getElementById('adviceText').innerText = getTotalOnlyComment(null);
-      updatePieChart([0, 0, 0, 0, 0]);
+      updatePieChart(EMPTY_CATEGORIES);
       updateLineChart([], []);
       return;
     }
@@ -984,8 +991,8 @@
         breakdownRowsHtml = '<div style="text-align: center; color: var(--text-sub);">初回の記録データです</div>';
       }
 
-      const catSum = r.categoryTotals || [0, 0, 0, 0, 0];
-      const detailsText = `現金:¥${(catSum[0]||0).toLocaleString()} / 証券:¥${(catSum[1]||0).toLocaleString()} / ゴールド:¥${(catSum[2]||0).toLocaleString()} / pt:¥${(catSum[3]||0).toLocaleString()} / 現物:¥${(catSum[4]||0).toLocaleString()}`;
+      const catSum = r.categoryTotals || EMPTY_CATEGORIES;
+      const detailsText = `現金:¥${(catSum[0]||0).toLocaleString()} / 証券:¥${(catSum[1]||0).toLocaleString()} / ゴールド:¥${(catSum[2]||0).toLocaleString()} / pt:¥${(catSum[3]||0).toLocaleString()} / pt運用:¥${(catSum[4]||0).toLocaleString()} / 現物:¥${(catSum[5]||0).toLocaleString()}`;
 
       li.innerHTML = `
         <div class="history-header">
@@ -1022,7 +1029,7 @@
       data: {
         labels: CATEGORY_LABELS,
         datasets: [{
-          data: [0, 0, 0, 0, 0],
+          data: EMPTY_CATEGORIES,
           backgroundColor: CATEGORY_COLORS
         }]
       },
