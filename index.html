@@ -383,8 +383,8 @@
           <input type="number" id="otherSecInput" placeholder="0" inputmode="numeric">
         </div>
 
-        <!-- ゴールドカテゴリ -->
-        <div class="section-label" style="color: #d97706;">🥇 ゴールド</div>
+        <!-- ゴールド（投資信託）カテゴリ -->
+        <div class="section-label" style="color: #d97706;">🥇 ゴールド（投資信託）</div>
         <div class="input-row">
           <label style="color: #d97706;">三菱UFJ eスマ証券</label>
           <input type="number" id="mufgInput" placeholder="0" inputmode="numeric">
@@ -573,7 +573,7 @@
   const INPUT_IDS = Object.keys(ITEM_NAMES).map(key => key + 'Input');
 
   const CATEGORY_COLORS = ['#10b981', '#6366f1', '#f59e0b', '#ec4899', '#0284c7', '#8b5cf6'];
-  const CATEGORY_LABELS = ['現金', '証券', 'ゴールド', 'ポイント', 'ポイント運用', '現物資産'];
+  const CATEGORY_LABELS = ['現金', '証券', 'ゴールド（投信）', 'ポイント', 'ポイント運用', '現物資産'];
   const EMPTY_CATEGORIES = [0, 0, 0, 0, 0, 0];
 
   function setInputAccordionOpen(open) {
@@ -854,7 +854,7 @@
       categories: {
         cash: { amount: cash, ratio: Number(((cash / total) * 100).toFixed(1)) },
         securities: { amount: sec, ratio: Number(((sec / total) * 100).toFixed(1)) },
-        gold: { amount: gold, ratio: Number(((gold / total) * 100).toFixed(1)) },
+        goldFund: { label: 'ゴールド（投資信託）', amount: gold, ratio: Number(((gold / total) * 100).toFixed(1)) },
         points: { amount: point, ratio: Number(((point / total) * 100).toFixed(1)) },
         pointInvest: { amount: pointInvest, ratio: Number(((pointInvest / total) * 100).toFixed(1)) },
         physical: { amount: physical, ratio: Number(((physical / total) * 100).toFixed(1)) }
@@ -992,7 +992,7 @@
       }
 
       const catSum = r.categoryTotals || EMPTY_CATEGORIES;
-      const detailsText = `現金:¥${(catSum[0]||0).toLocaleString()} / 証券:¥${(catSum[1]||0).toLocaleString()} / ゴールド:¥${(catSum[2]||0).toLocaleString()} / pt:¥${(catSum[3]||0).toLocaleString()} / pt運用:¥${(catSum[4]||0).toLocaleString()} / 現物:¥${(catSum[5]||0).toLocaleString()}`;
+      const detailsText = `現金:¥${(catSum[0]||0).toLocaleString()} / 証券:¥${(catSum[1]||0).toLocaleString()} / ゴールド(投信):¥${(catSum[2]||0).toLocaleString()} / pt:¥${(catSum[3]||0).toLocaleString()} / pt運用:¥${(catSum[4]||0).toLocaleString()} / 現物:¥${(catSum[5]||0).toLocaleString()}`;
 
       li.innerHTML = `
         <div class="history-header">
