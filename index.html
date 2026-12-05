@@ -208,7 +208,7 @@
     .chart-box {
       position: relative;
       width: 100%;
-      height: 260px;
+      height: 250px;
       margin-top: 10px;
     }
     .history-list {
@@ -525,9 +525,9 @@
 </div>
 
 <script>
-  const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzUUZm1X5XkWKM414Mj6G8yaFDgXdFe1uPwSi-chWH4CGyB8CQnQ0lNvqumEm8Dbl6BGQ/exec';
+  const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbznJad1gAYw7IqY1TZnfrRi8hOfNu7VlxEkdTauvjat8DuPSfnnWIPg28gzn9UiBuj6kg/exec';
 
-  const INITIAL_SEED_RECORDS = [{"id":1795866991958,"date":"2026-11-22","categoryTotals":[4541185,6370259,663179,127575,933411,1364319,0],"details":{"cash":2716046,"morimori":1615139,"nissay":210000,"ideco":573748,"paypay":291320,"monex":81000,"mufg":371859,"nikko":45354,"sawakami":30933,"connect":20000,"otherSec":4956045,"btcMercari":50817,"btcBitpoint":76758,"dPoint":431715,"dPointInvest":1246527,"vPoint":109914,"vPointInvest":221836,"rakutenLimited":10398,"pontaPoint":2259,"pontaPointInvest":12122,"paypayPointInvest":84270,"gPoint":0,"jrCupo":44002,"dotMoney":20,"pex":6000,"powl":49000,"hapitasu":79667,"pokeca":0,"inventory":0},"total":13336749}];
+  const INITIAL_SEED_RECORDS = [{"id":1795866991958,"date":"2026-11-22","categoryTotals":[4541185,6370259,663179,127575,933411,1764755,0],"details":{"cash":2716046,"morimori":1615139,"nissay":210000,"ideco":573748,"paypay":291320,"monex":81000,"mufg":371859,"nikko":45354,"sawakami":30933,"connect":20000,"otherSec":4956045,"btcMercari":50817,"btcBitpoint":76758,"dPoint":431715,"dPointInvest":1246527,"vPoint":109914,"vPointInvest":221836,"rakutenLimited":10398,"pontaPoint":2259,"pontaPointInvest":12122,"paypayPointInvest":84270,"gPoint":0,"jrCupo":44002,"dotMoney":20,"pex":6000,"powl":49000,"hapitasu":79667,"pokeca":0,"inventory":0},"total":13336749}];
 
   if (window.Chart && window.ChartDataLabels) {
     Chart.register(ChartDataLabels);
@@ -794,4 +794,308 @@
       records.push(recordData);
     }
 
-    records.sort((a, b) => new Date(a.date) - new Date(b.
+    records.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+    clearFormInputs();
+    setInputAccordionOpen(false);
+
+    updateUI();
+    await saveToCloud();
+  }
+
+  async function deleteRecord(id) {
+    if (!confirm('この記録を削除してもよろしいですか？')) return;
+    records = records.filter(r => r.id !== id);
+    updateUI();
+    await saveToCloud();
+  }
+
+  function loadRecordToForm(id) {
+    const record = records.find(r => r.id === id);
+    if (!record) return;
+
+    const normalized = normalizeRecord(record);
+    document.getElementById('dateInput').value = normalized.date;
+    INPUT_IDS.forEach(idStr => {
+      const key = idStr.replace('Input', '');
+      const val = normalized.details[key];
+      document.getElementById(idStr).value = (val !== undefined && val !== null) ? val : '';
+    });
+
+    setInputAccordionOpen(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function toggleDetails(historyId) {
+    const box = document.getElementById('details-box-' + historyId);
+    box.classList.toggle('open');
+  }
+
+  function getTotalOnlyComment(latest) {
+    const total = latest ? latest.total : 0;
+    return `合計資産: ¥${total.toLocaleString()}`;
+  }
+
+  function buildAdvicePayload(latest, prev) {
+    const [cash, sec, gold, crypto, point, pointInvest, physical] = latest.categoryTotals;
+    const total = latest.total || 1;
+    const topChanges = [];
+    if (prev) {
+      for (const key in ITEM_NAMES) {
+        const diff = (Number(latest.details[key]) || 0) - (Number(prev.details[key]) || 0);
+        if (diff !== 0) {
+          topChanges.push({ name: ITEM_NAMES[key], diff });
+        }
+      }
+      topChanges.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+    }
+    return {
+      date: latest.date,
+      total: latest.total,
+      previousDate: prev ? prev.date : null,
+      totalDiff: prev ? latest.total - prev.total : 0,
+      categories: {
+        cash: { amount: cash, ratio: Number(((cash / total) * 100).toFixed(1)) },
+        securities: { amount: sec, ratio: Number(((sec / total) * 100).toFixed(1)) },
+        goldFund: { label: 'ゴールド（投資信託）', amount: gold, ratio: Number(((gold / total) * 100).toFixed(1)) },
+        crypto: { label: '暗号資産', amount: crypto, ratio: Number(((crypto / total) * 100).toFixed(1)) },
+        points: { amount: point, ratio: Number(((point / total) * 100).toFixed(1)) },
+        pointInvest: { amount: pointInvest, ratio: Number(((pointInvest / total) * 100).toFixed(1)) },
+        physical: { amount: physical, ratio: Number(((physical / total) * 100).toFixed(1)) }
+      },
+      topChanges: topChanges.slice(0, 5)
+    };
+  }
+
+  async function refreshAdviceFromGemini() {
+    const adviceTextElem = document.getElementById('adviceText');
+    if (records.length === 0) {
+      adviceTextElem.innerText = getTotalOnlyComment(null);
+      return;
+    }
+    const latest = normalizeRecord(records[records.length - 1]);
+    const prev = records.length >= 2 ? normalizeRecord(records[records.length - 2]) : null;
+
+    if (!isCloudConfigured()) {
+      adviceTextElem.innerText = getTotalOnlyComment(latest);
+      return;
+    }
+
+    adviceTextElem.innerText = 'AI更新中...';
+    try {
+      const res = await fetch(GAS_WEB_APP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'advice',
+          payload: buildAdvicePayload(latest, prev)
+        })
+      });
+      const data = await res.json();
+      if (data && data.ok && data.advice) {
+        adviceTextElem.innerText = data.advice;
+      } else {
+        adviceTextElem.innerText = 'Gemini体調不良';
+      }
+    } catch (err) {
+      adviceTextElem.innerText = 'Gemini体調不良';
+    }
+  }
+
+  function updateUI() {
+    const historyList = document.getElementById('historyList');
+    historyList.innerHTML = '';
+    const latestDiffElem = document.getElementById('latestDiff');
+
+    if (records.length === 0) {
+      document.getElementById('totalBalance').innerText = '¥0';
+      latestDiffElem.innerHTML = '前回比: -';
+      latestDiffElem.className = 'diff-display diff-zero';
+      document.getElementById('adviceText').innerText = getTotalOnlyComment(null);
+      updatePieChart(EMPTY_CATEGORIES);
+      updateLineChart([], []);
+      return;
+    }
+
+    const latest = normalizeRecord(records[records.length - 1]);
+    document.getElementById('totalBalance').innerText = '¥' + latest.total.toLocaleString();
+    document.getElementById('adviceText').innerText = getTotalOnlyComment(latest);
+
+    let latestDiffText = '-';
+    let latestDiffClass = 'diff-zero';
+    if (records.length >= 2) {
+      const previous = normalizeRecord(records[records.length - 2]);
+      const diff = latest.total - previous.total;
+      const percent = previous.total > 0 ? ((diff / previous.total) * 100).toFixed(2) : 0;
+
+      if (diff > 0) {
+        latestDiffText = `前回比: +¥${diff.toLocaleString()} (+${percent}%)`;
+        latestDiffClass = 'diff-display diff-plus';
+      } else if (diff < 0) {
+        latestDiffText = `前回比: -¥${Math.abs(diff).toLocaleString()} (${percent}%)`;
+        latestDiffClass = 'diff-display diff-minus';
+      } else {
+        latestDiffText = '前回比: ±¥0 (0.00%)';
+        latestDiffClass = 'diff-display diff-zero';
+      }
+    } else {
+      latestDiffText = '初回の記録';
+      latestDiffClass = 'diff-display diff-zero';
+    }
+    latestDiffElem.innerHTML = latestDiffText;
+    latestDiffElem.className = latestDiffClass;
+
+    [...records].reverse().forEach((rawR) => {
+      const r = normalizeRecord(rawR);
+      const li = document.createElement('li');
+      li.className = 'history-item';
+
+      const originalIndex = records.findIndex(item => item.id === r.id);
+      let diffHtml = '';
+      let breakdownRowsHtml = '';
+
+      if (originalIndex > 0) {
+        const prevRec = normalizeRecord(records[originalIndex - 1]);
+        const diffVal = r.total - prevRec.total;
+        const percentVal = prevRec.total > 0 ? ((diffVal / prevRec.total) * 100).toFixed(2) : 0;
+
+        if (diffVal > 0) {
+          diffHtml = `<span class="history-diff diff-plus">+¥${diffVal.toLocaleString()} (+${percentVal}%)</span>`;
+        } else if (diffVal < 0) {
+          diffHtml = `<span class="history-diff diff-minus">-¥${Math.abs(diffVal).toLocaleString()} (${percentVal}%)</span>`;
+        } else {
+          diffHtml = `<span class="history-diff diff-zero">±¥0 (0.00%)</span>`;
+        }
+
+        let changesCount = 0;
+        for (let key in ITEM_NAMES) {
+          const currentVal = Number(r.details[key]) || 0;
+          const prevVal = Number(prevRec.details[key]) || 0;
+          const itemDiff = currentVal - prevVal;
+          if (itemDiff !== 0) {
+            changesCount++;
+            const signClass = itemDiff > 0 ? 'diff-plus' : 'diff-minus';
+            const signText = itemDiff > 0 ? `+¥${itemDiff.toLocaleString()}` : `-¥${Math.abs(itemDiff).toLocaleString()}`;
+            breakdownRowsHtml += `
+              <div class="breakdown-row">
+                <span>${ITEM_NAMES[key]}</span>
+                <div>
+                  <span class="breakdown-sub">(前回 ¥${prevVal.toLocaleString()} → ¥${currentVal.toLocaleString()})</span>
+                  <span class="${signClass}" style="font-weight: bold;">${signText}</span>
+                </div>
+              </div>
+            `;
+          }
+        }
+        if (changesCount === 0) {
+          breakdownRowsHtml = '<div style="text-align: center; color: var(--text-sub);">変動なし</div>';
+        }
+      } else {
+        diffHtml = `<span class="history-diff diff-zero">初回</span>`;
+        breakdownRowsHtml = '<div style="text-align: center; color: var(--text-sub);">初回の記録データです</div>';
+      }
+
+      const catSum = r.categoryTotals || EMPTY_CATEGORIES;
+      const detailsText = `現金:¥${(catSum[0]||0).toLocaleString()} / 証券:¥${(catSum[1]||0).toLocaleString()} / ゴールド(投信):¥${(catSum[2]||0).toLocaleString()} / 暗号資産:¥${(catSum[3]||0).toLocaleString()} / pt:¥${(catSum[4]||0).toLocaleString()} / pt運用:¥${(catSum[5]||0).toLocaleString()} / 現物:¥${(catSum[6]||0).toLocaleString()}`;
+
+      li.innerHTML = `
+        <div class="history-header">
+          <span class="history-date">📅 ${r.date}</span>
+          <div class="history-right">
+            <div class="history-amount-row">
+              <span class="history-amount">¥${r.total.toLocaleString()}</span>
+              ${diffHtml}
+            </div>
+            <div class="history-buttons">
+              <button class="action-btn edit-btn" onclick="loadRecordToForm(${r.id})">編集</button>
+              <button class="action-btn del-btn" onclick="deleteRecord(${r.id})">削除</button>
+            </div>
+          </div>
+        </div>
+        <div class="history-details">${detailsText}</div>
+        <button class="history-details-toggle" onclick="toggleDetails(${r.id})">🔍 前回からの項目別内訳を見る</button>
+        <div class="history-details-box" id="details-box-${r.id}">
+          ${breakdownRowsHtml}
+        </div>
+      `;
+      historyList.appendChild(li);
+    });
+
+    updatePieChart(latest.categoryTotals);
+    updateLineChart(records.map(r => r.date), records.map(r => normalizeRecord(r).total));
+  }
+
+  function initCharts() {
+    if (!window.Chart) return;
+    const ctxPie = document.getElementById('pieChart').getContext('2d');
+    pieChart = new Chart(ctxPie, {
+      type: 'doughnut',
+      data: {
+        labels: CATEGORY_LABELS,
+        datasets: [{
+          data: EMPTY_CATEGORIES,
+          backgroundColor: CATEGORY_COLORS
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom', labels: { boxWidth: 14, font: { size: 12 } } },
+          datalabels: {
+            color: '#ffffff',
+            font: { weight: 'bold', size: 12 },
+            formatter: (value, context) => {
+              const sum = context.dataset.data.reduce((a, b) => a + b, 0);
+              if (sum === 0 || value === 0) return '';
+              const percentage = ((value / sum) * 100).toFixed(1) + '%';
+              return percentage;
+            }
+          }
+        }
+      }
+    });
+
+    const ctxLine = document.getElementById('lineChart').getContext('2d');
+    lineChart = new Chart(ctxLine, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [{
+          label: '総資産額',
+          data: [],
+          borderColor: '#2563eb',
+          backgroundColor: 'rgba(37, 99, 235, 0.1)',
+          fill: true,
+          tension: 0.3
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          datalabels: { display: false }
+        },
+        scales: {
+          y: { beginAtZero: false }
+        }
+      }
+    });
+  }
+
+  function updatePieChart(categoryData) {
+    if (!pieChart) return;
+    pieChart.data.datasets[0].data = categoryData;
+    pieChart.update();
+  }
+
+  function updateLineChart(labels, data) {
+    if (!lineChart) return;
+    lineChart.data.labels = labels;
+    lineChart.data.datasets[0].data = data;
+    lineChart.update();
+  }
+</script>
+
+</body>
+</html>
