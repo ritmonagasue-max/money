@@ -16,6 +16,9 @@
       --text-main: #0f172a;
       --text-sub: #64748b;
     }
+    * {
+      box-sizing: border-box;
+    }
     body {
       background-color: var(--bg-color);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -24,12 +27,27 @@
       display: flex;
       justify-content: center;
     }
-    .container {
+    .dashboard-layout {
       width: 100%;
-      max-width: 420px;
+      max-width: 920px;
+      display: grid;
+      grid-template-columns: minmax(0, 420px);
+      justify-content: center;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (min-width: 860px) {
+      .dashboard-layout {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    .col-left,
+    .col-right {
+      width: 100%;
       display: flex;
       flex-direction: column;
       gap: 16px;
+      min-width: 0;
     }
     .card {
       background: var(--card-bg);
@@ -114,6 +132,86 @@
       color: #1e3a8a;
       line-height: 1.5;
       white-space: pre-line;
+    }
+
+    /* 変動ランキングカード（右枠） */
+    .ranking-subtitle {
+      font-size: 11px;
+      color: var(--text-sub);
+      text-align: center;
+      margin-bottom: 12px;
+    }
+    .ranking-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 540px;
+      overflow-y: auto;
+    }
+    .ranking-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      font-size: 13px;
+    }
+    .ranking-row.is-minus {
+      background: #fffafb;
+      border-color: #fecdd3;
+    }
+    .ranking-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .ranking-rank {
+      font-size: 11px;
+      font-weight: bold;
+      color: var(--text-sub);
+      min-width: 22px;
+    }
+    .ranking-name {
+      font-weight: bold;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ranking-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .ranking-diff-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: bold;
+      font-size: 13px;
+    }
+    .ranking-pct {
+      font-size: 11px;
+      font-weight: bold;
+    }
+    .ranking-sub {
+      font-size: 11px;
+      color: var(--text-sub);
+    }
+    .ranking-empty {
+      text-align: center;
+      color: var(--text-sub);
+      font-size: 12px;
+      padding: 20px 8px;
     }
 
     /* アコーディオン（折りたたみ）用スタイル */
@@ -315,230 +413,243 @@
 </head>
 <body>
 
-<div class="container">
-  <!-- 資産形成アドバイスカード -->
-  <div class="card advice-card">
-    <div class="advice-header">
-      <div class="advice-title">💡 資産形成アドバイス</div>
-      <button type="button" class="advice-refresh-btn" onclick="refreshAdviceFromGemini()">🔄 AI更新</button>
-    </div>
-    <div class="advice-text" id="adviceText">合計資産: ¥0</div>
-  </div>
-
-  <div class="card">
-    <div class="sync-status" id="syncStatus"></div>
-    <div class="title">総資産残高</div>
-    <div class="total-balance" id="totalBalance">¥0</div>
-    <div class="diff-container">
-      <div class="diff-display" id="latestDiff">前回比: -</div>
+<div class="dashboard-layout">
+  <div class="col-left">
+    <!-- 資産形成アドバイスカード -->
+    <div class="card advice-card">
+      <div class="advice-header">
+        <div class="advice-title">💡 資産形成アドバイス</div>
+        <button type="button" class="advice-refresh-btn" onclick="refreshAdviceFromGemini()">🔄 AI更新</button>
+      </div>
+      <div class="advice-text" id="adviceText">合計資産: ¥0</div>
     </div>
 
-    <!-- 折りたたみ可能な入力欄 -->
-    <button type="button" class="accordion-header" id="inputAccordionHeader">
-      <span class="section-label" style="border: none; margin: 0; color: var(--primary); font-size: 13px;">
-        ✏️ 資産データを入力・編集する <span id="toggleIcon">▼</span>
-      </span>
-    </button>
-
-    <div class="accordion-content" id="inputAccordion">
-      <div class="form-helper-bar">
-        <button type="button" class="helper-btn" onclick="applyLatestRecordToForm()">📥 直近の記録値を反映</button>
-        <button type="button" class="helper-btn" onclick="clearFormInputs()" style="background: #f1f5f9; color: #475569; border-color: #cbd5e1;">クリア</button>
+    <div class="card">
+      <div class="sync-status" id="syncStatus"></div>
+      <div class="title">総資産残高</div>
+      <div class="total-balance" id="totalBalance">¥0</div>
+      <div class="diff-container">
+        <div class="diff-display" id="latestDiff">前回比: -</div>
       </div>
 
-      <div class="input-group">
-        <!-- 現金カテゴリ -->
-        <div class="section-label">💵 現金</div>
-        <div class="input-row">
-          <label style="color: #10b981;">現金手元・口座</label>
-          <input type="number" id="cashInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #059669;">モリモリ買取</label>
-          <input type="number" id="morimoriInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #047857;">日本生命</label>
-          <input type="number" id="nissayInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #10b981;">楽天ペイ残高</label>
-          <input type="number" id="rakutenPayInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #059669;">振込待ち</label>
-          <input type="number" id="pendingTransferInput" placeholder="0" inputmode="numeric">
+      <!-- 折りたたみ可能な入力欄 -->
+      <button type="button" class="accordion-header" id="inputAccordionHeader">
+        <span class="section-label" style="border: none; margin: 0; color: var(--primary); font-size: 13px;">
+          ✏️ 資産データを入力・編集する <span id="toggleIcon">▼</span>
+        </span>
+      </button>
+
+      <div class="accordion-content" id="inputAccordion">
+        <div class="form-helper-bar">
+          <button type="button" class="helper-btn" onclick="applyLatestRecordToForm()">📥 直近の記録値を反映</button>
+          <button type="button" class="helper-btn" onclick="clearFormInputs()" style="background: #f1f5f9; color: #475569; border-color: #cbd5e1;">クリア</button>
         </div>
 
-        <!-- 証券カテゴリ -->
-        <div class="section-label">📈 証券</div>
-        <div class="input-row">
-          <label style="color: #6366f1;">iDeCo</label>
-          <input type="number" id="idecoInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #6366f1;">マネックス証券</label>
-          <input type="number" id="monexInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #6366f1;">日興証券</label>
-          <input type="number" id="nikkoInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #6366f1;">さわかみファンド</label>
-          <input type="number" id="sawakamiInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #6366f1;">コネクト証券</label>
-          <input type="number" id="connectInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #6366f1;">楽天証券</label>
-          <input type="number" id="rakutenSecInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #6366f1;">SBI証券</label>
-          <input type="number" id="sbiSecInput" placeholder="0" inputmode="numeric">
+        <div class="input-group">
+          <!-- 現金カテゴリ -->
+          <div class="section-label">💵 現金</div>
+          <div class="input-row">
+            <label style="color: #10b981;">現金手元・口座</label>
+            <input type="number" id="cashInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #059669;">モリモリ買取</label>
+            <input type="number" id="morimoriInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #047857;">日本生命</label>
+            <input type="number" id="nissayInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #10b981;">楽天ペイ残高</label>
+            <input type="number" id="rakutenPayInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #059669;">振込待ち</label>
+            <input type="number" id="pendingTransferInput" placeholder="0" inputmode="numeric">
+          </div>
+
+          <!-- 証券カテゴリ -->
+          <div class="section-label">📈 証券</div>
+          <div class="input-row">
+            <label style="color: #6366f1;">iDeCo</label>
+            <input type="number" id="idecoInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #6366f1;">マネックス証券</label>
+            <input type="number" id="monexInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #6366f1;">日興証券</label>
+            <input type="number" id="nikkoInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #6366f1;">さわかみファンド</label>
+            <input type="number" id="sawakamiInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #6366f1;">コネクト証券</label>
+            <input type="number" id="connectInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #6366f1;">楽天証券</label>
+            <input type="number" id="rakutenSecInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #6366f1;">SBI証券</label>
+            <input type="number" id="sbiSecInput" placeholder="0" inputmode="numeric">
+          </div>
+
+          <!-- ゴールド（投資信託）カテゴリ -->
+          <div class="section-label" style="color: #d97706;">🥇 ゴールド（投資信託）</div>
+          <div class="input-row">
+            <label style="color: #d97706;">三菱UFJ eスマ証券</label>
+            <input type="number" id="mufgInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #d97706;">PayPay証券</label>
+            <input type="number" id="paypayInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #d97706;">PayPayポイント運用</label>
+            <input type="number" id="paypayPointInvestInput" placeholder="0" inputmode="numeric">
+          </div>
+
+          <!-- 暗号資産カテゴリ -->
+          <div class="section-label" style="color: #ea580c;">🪙 暗号資産</div>
+          <div class="input-row">
+            <label style="color: #ea580c;">BTC (メルカリ)</label>
+            <input type="number" id="btcMercariInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #ea580c;">BTC (BITPOINT)</label>
+            <input type="number" id="btcBitpointInput" placeholder="0" inputmode="numeric">
+          </div>
+
+          <!-- ポイントカテゴリ -->
+          <div class="section-label">🎁 ポイント</div>
+          <div class="input-row">
+            <label style="color: #ec4899;">dポイント</label>
+            <input type="number" id="dPointInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #ec4899;">Vポイント</label>
+            <input type="number" id="vPointInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #ec4899;">楽天期間限定pt</label>
+            <input type="number" id="rakutenLimitedInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #ec4899;">Pontaポイント</label>
+            <input type="number" id="pontaPointInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #ec4899;">Gポイント</label>
+            <input type="number" id="gPointInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #ec4899;">JRキューポ</label>
+            <input type="number" id="jrCupoInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #ec4899;">ドットマネー</label>
+            <input type="number" id="dotMoneyInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #ec4899;">Pex</label>
+            <input type="number" id="pexInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #ec4899;">Powl</label>
+            <input type="number" id="powlInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #ec4899;">ハピタス</label>
+            <input type="number" id="hapitasuInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #ec4899;">セゾンポイント</label>
+            <input type="number" id="saisonPointInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #ec4899;">グローバルポイント</label>
+            <input type="number" id="globalPointInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #ec4899;">JALマイル</label>
+            <input type="number" id="jalMileInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #ec4899;">ANAマイル</label>
+            <input type="number" id="anaMileInput" placeholder="0" inputmode="numeric">
+          </div>
+
+          <!-- ポイント運用カテゴリ -->
+          <div class="section-label" style="color: #0284c7;">📊 ポイント運用</div>
+          <div class="input-row">
+            <label style="color: #0284c7;">dポイント運用</label>
+            <input type="number" id="dPointInvestInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #0284c7;">Vポイント運用</label>
+            <input type="number" id="vPointInvestInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #0284c7;">Pontaポイント運用</label>
+            <input type="number" id="pontaPointInvestInput" placeholder="0" inputmode="numeric">
+          </div>
+
+          <!-- 現物資産カテゴリ -->
+          <div class="section-label" style="color: #7c3aed;">📦 現物資産</div>
+          <div class="input-row">
+            <label style="color: #7c3aed;">ポケカ</label>
+            <input type="number" id="pokecaInput" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="input-row">
+            <label style="color: #7c3aed;">仕入れ商品</label>
+            <input type="number" id="inventoryInput" placeholder="0" inputmode="numeric">
+          </div>
+
+          <div class="input-row" style="margin-top: 10px;">
+            <label>📅 入力日</label>
+            <input type="date" id="dateInput">
+          </div>
         </div>
 
-        <!-- ゴールド（投資信託）カテゴリ -->
-        <div class="section-label" style="color: #d97706;">🥇 ゴールド（投資信託）</div>
-        <div class="input-row">
-          <label style="color: #d97706;">三菱UFJ eスマ証券</label>
-          <input type="number" id="mufgInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #d97706;">PayPay証券</label>
-          <input type="number" id="paypayInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #d97706;">PayPayポイント運用</label>
-          <input type="number" id="paypayPointInvestInput" placeholder="0" inputmode="numeric">
-        </div>
-
-        <!-- 暗号資産カテゴリ -->
-        <div class="section-label" style="color: #ea580c;">🪙 暗号資産</div>
-        <div class="input-row">
-          <label style="color: #ea580c;">BTC (メルカリ)</label>
-          <input type="number" id="btcMercariInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ea580c;">BTC (BITPOINT)</label>
-          <input type="number" id="btcBitpointInput" placeholder="0" inputmode="numeric">
-        </div>
-
-        <!-- ポイントカテゴリ -->
-        <div class="section-label">🎁 ポイント</div>
-        <div class="input-row">
-          <label style="color: #ec4899;">dポイント</label>
-          <input type="number" id="dPointInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">Vポイント</label>
-          <input type="number" id="vPointInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">楽天期間限定pt</label>
-          <input type="number" id="rakutenLimitedInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">Pontaポイント</label>
-          <input type="number" id="pontaPointInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">Gポイント</label>
-          <input type="number" id="gPointInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">JRキューポ</label>
-          <input type="number" id="jrCupoInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">ドットマネー</label>
-          <input type="number" id="dotMoneyInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">Pex</label>
-          <input type="number" id="pexInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">Powl</label>
-          <input type="number" id="powlInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">ハピタス</label>
-          <input type="number" id="hapitasuInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">セゾンポイント</label>
-          <input type="number" id="saisonPointInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">グローバルポイント</label>
-          <input type="number" id="globalPointInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">JALマイル</label>
-          <input type="number" id="jalMileInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #ec4899;">ANAマイル</label>
-          <input type="number" id="anaMileInput" placeholder="0" inputmode="numeric">
-        </div>
-
-        <!-- ポイント運用カテゴリ -->
-        <div class="section-label" style="color: #0284c7;">📊 ポイント運用</div>
-        <div class="input-row">
-          <label style="color: #0284c7;">dポイント運用</label>
-          <input type="number" id="dPointInvestInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #0284c7;">Vポイント運用</label>
-          <input type="number" id="vPointInvestInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #0284c7;">Pontaポイント運用</label>
-          <input type="number" id="pontaPointInvestInput" placeholder="0" inputmode="numeric">
-        </div>
-
-        <!-- 現物資産カテゴリ -->
-        <div class="section-label" style="color: #7c3aed;">📦 現物資産</div>
-        <div class="input-row">
-          <label style="color: #7c3aed;">ポケカ</label>
-          <input type="number" id="pokecaInput" placeholder="0" inputmode="numeric">
-        </div>
-        <div class="input-row">
-          <label style="color: #7c3aed;">仕入れ商品</label>
-          <input type="number" id="inventoryInput" placeholder="0" inputmode="numeric">
-        </div>
-
-        <div class="input-row" style="margin-top: 10px;">
-          <label>📅 入力日</label>
-          <input type="date" id="dateInput">
-        </div>
+        <button type="button" class="btn" onclick="addRecord()">記録を保存・更新</button>
       </div>
+    </div>
 
-      <button type="button" class="btn" onclick="addRecord()">記録を保存・更新</button>
+    <div class="card">
+      <div class="title">資産内訳（7区分）</div>
+      <div class="chart-box">
+        <canvas id="pieChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="title">総資産推移</div>
+      <div class="chart-box">
+        <canvas id="lineChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="title" style="margin-bottom: 12px;">入力履歴（内訳・前回比）</div>
+      <ul class="history-list" id="historyList"></ul>
     </div>
   </div>
 
-  <div class="card">
-    <div class="title">資産内訳（7区分）</div>
-    <div class="chart-box">
-      <canvas id="pieChart"></canvas>
+  <!-- 右半分：前回比 変動ランキング -->
+  <div class="col-right">
+    <div class="card">
+      <div class="title">📉 前回比 変動ランキング（マイナス順）</div>
+      <div class="ranking-subtitle" id="rankingSubtitle">比較対象データ待ち</div>
+      <ul class="ranking-list" id="negativeRankingList">
+        <li class="ranking-empty">記録が2件以上になると前回からの変動を表示します。</li>
+      </ul>
     </div>
-  </div>
-
-  <div class="card">
-    <div class="title">総資産推移</div>
-    <div class="chart-box">
-      <canvas id="lineChart"></canvas>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="title" style="margin-bottom: 12px;">入力履歴（内訳・前回比）</div>
-    <ul class="history-list" id="historyList"></ul>
   </div>
 </div>
 
@@ -672,6 +783,112 @@
 
   function sortRecordsByDate(list) {
     return [...(list || [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  }
+
+  function getNegativeRankedChanges(latest, prev) {
+    if (!prev) return [];
+    const list = [];
+    for (const key of Object.keys(ITEM_NAMES)) {
+      const prevVal = Number(prev.details[key]) || 0;
+      const currVal = Number(latest.details[key]) || 0;
+      const diff = currVal - prevVal;
+      if (diff !== 0) {
+        const pct = prevVal !== 0 ? ((diff / prevVal) * 100) : null;
+        list.push({
+          key,
+          name: ITEM_NAMES[key],
+          prevVal,
+          currVal,
+          diff,
+          pct
+        });
+      }
+    }
+    // 金額のマイナス順（減少幅が大きい順＝diffが小さい順）
+    list.sort((a, b) => a.diff - b.diff);
+    return list;
+  }
+
+  function formatSignedMoney(val) {
+    if (val > 0) return `+¥${val.toLocaleString()}`;
+    if (val < 0) return `-¥${Math.abs(val).toLocaleString()}`;
+    return '±¥0';
+  }
+
+  function formatSignedPct(pct) {
+    if (pct === null || Number.isNaN(pct)) return '(-)';
+    const rounded = pct.toFixed(1);
+    if (pct > 0) return `(+${rounded}%)`;
+    return `(${rounded}%)`;
+  }
+
+  function updateNegativeRanking(latest, prev) {
+    const listEl = document.getElementById('negativeRankingList');
+    const subEl = document.getElementById('rankingSubtitle');
+    if (!listEl || !subEl) return;
+
+    if (!latest || !prev) {
+      subEl.innerText = '比較対象データ待ち';
+      listEl.innerHTML = '<li class="ranking-empty">記録が2件以上になると前回からの変動を表示します。</li>';
+      return;
+    }
+
+    subEl.innerText = `${prev.date} → ${latest.date}（減少額が大きい順）`;
+    const ranked = getNegativeRankedChanges(latest, prev);
+
+    if (ranked.length === 0) {
+      listEl.innerHTML = '<li class="ranking-empty">前回からの項目別変動はありません。</li>';
+      return;
+    }
+
+    const minusItems = ranked.filter(item => item.diff < 0);
+    const otherItems = ranked.filter(item => item.diff >= 0);
+
+    let html = '';
+    if (minusItems.length === 0) {
+      html += '<li class="ranking-empty">今回マイナスになった項目はありません（すべて増加・維持）。</li>';
+    } else {
+      minusItems.forEach((item, idx) => {
+        html += `
+          <li class="ranking-row is-minus">
+            <div class="ranking-left">
+              <span class="ranking-rank">${idx + 1}位</span>
+              <span class="ranking-name">${item.name}</span>
+            </div>
+            <div class="ranking-right">
+              <div class="ranking-diff-line">
+                <span class="diff-minus">${formatSignedMoney(item.diff)}</span>
+                <span class="ranking-pct diff-minus">${formatSignedPct(item.pct)}</span>
+              </div>
+              <div class="ranking-sub">¥${item.prevVal.toLocaleString()} → ¥${item.currVal.toLocaleString()}</div>
+            </div>
+          </li>
+        `;
+      });
+    }
+
+    if (otherItems.length > 0) {
+      html += `<li class="ranking-empty" style="padding: 8px 4px 2px;">▲ プラス変動（参考・${otherItems.length}件）</li>`;
+      otherItems.forEach(item => {
+        html += `
+          <li class="ranking-row">
+            <div class="ranking-left">
+              <span class="ranking-rank">-</span>
+              <span class="ranking-name">${item.name}</span>
+            </div>
+            <div class="ranking-right">
+              <div class="ranking-diff-line">
+                <span class="diff-plus">${formatSignedMoney(item.diff)}</span>
+                <span class="ranking-pct diff-plus">${formatSignedPct(item.pct)}</span>
+              </div>
+              <div class="ranking-sub">¥${item.prevVal.toLocaleString()} → ¥${item.currVal.toLocaleString()}</div>
+            </div>
+          </li>
+        `;
+      });
+    }
+
+    listEl.innerHTML = html;
   }
 
   window.addEventListener('DOMContentLoaded', () => {
@@ -916,19 +1133,22 @@
       latestDiffElem.innerHTML = '前回比: -';
       latestDiffElem.className = 'diff-display diff-zero';
       document.getElementById('adviceText').innerText = getTotalOnlyComment(null);
+      updateNegativeRanking(null, null);
       updatePieChart(EMPTY_CATEGORIES);
       updateLineChart([], []);
       return;
     }
 
     const latest = normalizeRecord(records[records.length - 1]);
+    const previous = records.length >= 2 ? normalizeRecord(records[records.length - 2]) : null;
+
     document.getElementById('totalBalance').innerText = '¥' + latest.total.toLocaleString();
     document.getElementById('adviceText').innerText = getTotalOnlyComment(latest);
+    updateNegativeRanking(latest, previous);
 
     let latestDiffText = '-';
     let latestDiffClass = 'diff-zero';
-    if (records.length >= 2) {
-      const previous = normalizeRecord(records[records.length - 2]);
+    if (previous) {
       const diff = latest.total - previous.total;
       const percent = previous.total > 0 ? ((diff / previous.total) * 100).toFixed(2) : 0;
 
@@ -1103,6 +1323,3 @@
 
 </body>
 </html>
-```[cite: 1]
-
-「振込待ち」のラベル表記や、入力欄の並び順（現金カテゴリのどこに置くかなど）で調整したいところはある？
