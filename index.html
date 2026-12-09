@@ -43,6 +43,7 @@
       text-align: center;
       margin-bottom: 8px;
       min-height: 16px;
+      word-break: break-all;
     }
     .title {
       font-size: 14px;
@@ -326,7 +327,7 @@
   </div>
 
   <div class="card">
-    <div class="sync-status" id="syncStatus"></div>
+    <div class="sync-status" id="syncStatus">初期化中...</div>
     <div class="title">総資産残高</div>
     <div class="total-balance" id="totalBalance">¥0</div>
     <div class="diff-container">
@@ -545,7 +546,14 @@
     Chart.register(ChartDataLabels);
   }
 
-  let records = JSON.parse(localStorage.getItem('family_money_records') || '[]');
+  let records = (() => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem('family_money_records') || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  })();
   let pieChart, lineChart;
 
   const ITEM_NAMES = {
@@ -668,28 +676,9 @@
     return [...(list || [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
   }
 
-  window.addEventListener('DOMContentLoaded', () => {
-    setupAccordion();
-    setInputAccordionOpen(false);
-    const dateEl = document.getElementById('dateInput');
-    if (dateEl && !dateEl.value) {
-      dateEl.value = getTodayJstDateStr();
-    }
-  });
-
-  window.onload = async () => {
-    setupAccordion();
-    records = sortRecordsByDate(records.map((r, i) => normalizeRecord(r, i + 1)));
-    if (!document.getElementById('dateInput').value) {
-      document.getElementById('dateInput').value = getTodayJstDateStr();
-    }
-    initCharts();
-    updateUI();
-    await loadFromCloud();
-  };
-
   function setSyncStatus(msg) {
-    document.getElementById('syncStatus').innerText = msg;
+    const el = document.getElementById('syncStatus');
+    if (el) el.innerText = msg;
   }
 
   function isCloudConfigured() {
@@ -703,25 +692,43 @@
     }
     setSyncStatus('☁️ クラウドから読み込み中...');
     try {
-      const res = await fetch(GAS_WEB_APP_URL, { method: 'GET', cache: 'no-store' });
-      const data = await res.json();
+      const fetchUrl = `${GAS_WEB_APP_URL}?_ts=${Date.now()}`;
+      const res = await fetch(fetchUrl, { method: 'GET', cache: 'no-store' });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const text = await res.text();
+      let data = null;
+      try {
+        data = JSON.parse(text);
+      } catch (parseErr) {
+        throw new Error(`JSON解析失敗: ${text.slice(0, 80)}`);
+      }
       if (data && data.ok && Array.isArray(data.records)) {
         if (data.records.length > 0 || records.length === 0) {
           records = sortRecordsByDate(data.records.map((r, i) => normalizeRecord(r, i + 1)));
-          localStorage.setItem('family_money_records', JSON.stringify(records));
+          try {
+            localStorage.setItem('family_money_records', JSON.stringify(records));
+          } catch (storageErr) {
+            // ストレージ制限時も画面描画は継続する
+          }
         }
         updateUI();
-        setSyncStatus('☁️ スプレッドシートと同期済み');
+        setSyncStatus(`☁️ スプレッドシートと同期済み（${records.length}件）`);
       } else {
-        setSyncStatus('⚠️ クラウド読み込みに失敗（ローカル表示中）');
+        setSyncStatus(`⚠️ クラウド読み込みに失敗: ${(data && data.error) || '応答不正'}`);
       }
     } catch (err) {
-      setSyncStatus('⚠️ オフラインまたは通信エラー（ローカル表示中）');
+      setSyncStatus(`⚠️ 通信エラー（ローカル表示中）: ${err && err.message ? err.message : err}`);
     }
   }
 
   async function saveToCloud() {
-    localStorage.setItem('family_money_records', JSON.stringify(records));
+    try {
+      localStorage.setItem('family_money_records', JSON.stringify(records));
+    } catch (storageErr) {
+      // ストレージ制限時もクラウド送信は試みる
+    }
     if (!isCloudConfigured()) {
       setSyncStatus('💾 ローカルに保存しました');
       return;
@@ -733,14 +740,17 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ records })
       });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
       const data = await res.json();
       if (data && data.ok) {
-        await loadFromCloud();
+        setSyncStatus(`☁️ スプレッドシートに保存済み（${records.length}件）`);
       } else {
-        setSyncStatus('⚠️ クラウド保存に失敗（ローカルには保存済み）');
+        setSyncStatus(`⚠️ クラウド保存に失敗: ${(data && data.error) || '応答不正'}`);
       }
     } catch (err) {
-      setSyncStatus('⚠️ 通信エラー（ローカルには保存済み）');
+      setSyncStatus(`⚠️ 通信エラー（ローカルには保存済み）: ${err && err.message ? err.message : err}`);
     }
   }
 
@@ -1095,6 +1105,27 @@
     lineChart.data.datasets[0].data = data;
     lineChart.update();
   }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    setupAccordion();
+    setInputAccordionOpen(false);
+    const dateEl = document.getElementById('dateInput');
+    if (dateEl && !dateEl.value) {
+      dateEl.value = getTodayJstDateStr();
+    }
+  });
+
+  window.addEventListener('load', async () => {
+    setupAccordion();
+    records = sortRecordsByDate(records.map((r, i) => normalizeRecord(r, i + 1)));
+    const dateEl = document.getElementById('dateInput');
+    if (dateEl && !dateEl.value) {
+      dateEl.value = getTodayJstDateStr();
+    }
+    initCharts();
+    updateUI();
+    await loadFromCloud();
+  });
 </script>
 
 </body>
