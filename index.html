@@ -539,7 +539,7 @@
 </div>
 
 <script>
-  const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwKKGHSoVaGZB2GHF558VOtPt6qdHu5u5EapvOMQjZhxeCtC51qwzv-t-glJFgTc955XQ/exec';
+  const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbywzX3ZJ2YMJdWWRbEw9hmNtu8fJUxuM12DlJPl6P1RRWJsWnkLbndl_ZvvU4sXw31vrQ/exec';
 
   if (window.Chart && window.ChartDataLabels) {
     Chart.register(ChartDataLabels);
@@ -706,8 +706,10 @@
       const res = await fetch(GAS_WEB_APP_URL, { method: 'GET', cache: 'no-store' });
       const data = await res.json();
       if (data && data.ok && Array.isArray(data.records)) {
-        records = sortRecordsByDate(data.records.map((r, i) => normalizeRecord(r, i + 1)));
-        localStorage.setItem('family_money_records', JSON.stringify(records));
+        if (data.records.length > 0 || records.length === 0) {
+          records = sortRecordsByDate(data.records.map((r, i) => normalizeRecord(r, i + 1)));
+          localStorage.setItem('family_money_records', JSON.stringify(records));
+        }
         updateUI();
         setSyncStatus('☁️ スプレッドシートと同期済み');
       } else {
