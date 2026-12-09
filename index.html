@@ -254,6 +254,12 @@
       gap: 6px;
       margin-top: 2px;
     }
+    .history-details {
+      font-size: 11px;
+      color: var(--text-sub);
+      line-height: 1.45;
+      margin-top: 2px;
+    }
     .history-details-toggle {
       font-size: 11px;
       color: var(--primary);
@@ -383,8 +389,12 @@
           <input type="number" id="connectInput" placeholder="0" inputmode="numeric">
         </div>
         <div class="input-row">
-          <label style="color: #6366f1;">その他証券</label>
-          <input type="number" id="otherSecInput" placeholder="0" inputmode="numeric">
+          <label style="color: #6366f1;">楽天証券</label>
+          <input type="number" id="rakutenSecInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #6366f1;">SBI証券</label>
+          <input type="number" id="sbiSecInput" placeholder="0" inputmode="numeric">
         </div>
 
         <!-- ゴールド（投資信託）カテゴリ -->
@@ -529,9 +539,7 @@
 </div>
 
 <script>
-  const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyZKQANZXpBzqUKceEQtCavnR93pguo4WpMUm46J2fo09C4SKWWX11UuSpSCXOhTzy9vA/exec';
-
-  const INITIAL_SEED_RECORDS = [{"id":1795866991958,"date":"2026-11-22","categoryTotals":[4541185,6370259,663179,127575,933411,1764755,0],"details":{"cash":2716046,"morimori":1615139,"nissay":210000,"ideco":573748,"paypay":291320,"monex":81000,"mufg":371859,"nikko":45354,"sawakami":30933,"connect":20000,"otherSec":4956045,"btcMercari":50817,"btcBitpoint":76758,"dPoint":431715,"dPointInvest":1246527,"vPoint":109914,"vPointInvest":221836,"rakutenLimited":10398,"pontaPoint":2259,"pontaPointInvest":12122,"paypayPointInvest":84270,"gPoint":0,"jrCupo":44002,"dotMoney":20,"pex":6000,"powl":49000,"hapitasu":79667,"pokeca":0,"inventory":0},"total":13336749}];
+  const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwKKGHSoVaGZB2GHF558VOtPt6qdHu5u5EapvOMQjZhxeCtC51qwzv-t-glJFgTc955XQ/exec';
 
   if (window.Chart && window.ChartDataLabels) {
     Chart.register(ChartDataLabels);
@@ -550,7 +558,8 @@
     nikko: '日興証券',
     sawakami: 'さわかみファンド',
     connect: 'コネクト証券',
-    otherSec: 'その他証券',
+    rakutenSec: '楽天証券',
+    sbiSec: 'SBI証券',
     mufg: '三菱UFJ eスマ証券',
     paypay: 'PayPay証券',
     btcMercari: 'BTC (メルカリ)',
@@ -583,6 +592,11 @@
   const CATEGORY_LABELS = ['現金', '証券', 'ゴールド（投信）', '暗号資産', 'ポイント', 'ポイント運用', '現物資産'];
   const EMPTY_CATEGORIES = [0, 0, 0, 0, 0, 0, 0];
 
+  function getTodayJstDateStr() {
+    const nowJst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+    return nowJst.toISOString().split('T')[0];
+  }
+
   function isAccordionOpen() {
     const content = document.getElementById('inputAccordion');
     return !!(content && content.classList.contains('open'));
@@ -610,12 +624,19 @@
     });
   }
 
+  function sanitizeDetails(rawDetails) {
+    const v = Object.assign({}, rawDetails || {});
+    delete v.otherSec;
+    return v;
+  }
+
   function computeCategoryTotals(values) {
-    const v = values || {};
+    const v = sanitizeDetails(values);
     const cashTotal = (Number(v.cash) || 0) + (Number(v.morimori) || 0) + (Number(v.nissay) || 0) +
                       (Number(v.rakutenPay) || 0);
     const secTotal = (Number(v.ideco) || 0) + (Number(v.monex) || 0) + (Number(v.nikko) || 0) +
-                     (Number(v.sawakami) || 0) + (Number(v.connect) || 0) + (Number(v.otherSec) || 0);
+                     (Number(v.sawakami) || 0) + (Number(v.connect) || 0) +
+                     (Number(v.rakutenSec) || 0) + (Number(v.sbiSec) || 0);
     const goldTotal = (Number(v.mufg) || 0) + (Number(v.paypay) || 0);
     const cryptoTotal = (Number(v.btcMercari) || 0) + (Number(v.btcBitpoint) || 0);
     const pointTotal = (Number(v.dPoint) || 0) + (Number(v.vPoint) || 0) +
@@ -630,36 +651,21 @@
     return [cashTotal, secTotal, goldTotal, cryptoTotal, pointTotal, pointInvestTotal, physicalTotal];
   }
 
-  function normalizeRecord(r) {
-    const details = r.details || {};
+  function normalizeRecord(r, fallbackId) {
+    const details = sanitizeDetails(r && r.details);
     const categoryTotals = computeCategoryTotals(details);
     const total = categoryTotals.reduce((a, b) => a + b, 0);
     return {
-      ...r,
+      id: (r && r.id) || fallbackId || r.date,
+      date: r.date,
       details,
       categoryTotals,
       total
     };
   }
 
-  function mergeRecordsList(baseList, incomingList) {
-    const map = new Map();
-    (baseList || []).forEach(r => {
-      if (r && r.date) {
-        const norm = normalizeRecord(r);
-        map.set(norm.date, norm);
-      }
-    });
-    (incomingList || []).forEach(r => {
-      if (r && r.date) {
-        const norm = normalizeRecord(r);
-        const existing = map.get(norm.date);
-        if (!existing || (norm.id || 0) >= (existing.id || 0)) {
-          map.set(norm.date, norm);
-        }
-      }
-    });
-    return Array.from(map.values()).sort((a, b) => new Date(a.date) - new Date(b.date));
+  function sortRecordsByDate(list) {
+    return [...(list || [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
   }
 
   window.addEventListener('DOMContentLoaded', () => {
@@ -667,16 +673,15 @@
     setInputAccordionOpen(false);
     const dateEl = document.getElementById('dateInput');
     if (dateEl && !dateEl.value) {
-      dateEl.value = new Date().toISOString().split('T')[0];
+      dateEl.value = getTodayJstDateStr();
     }
   });
 
   window.onload = async () => {
     setupAccordion();
-    records = mergeRecordsList(INITIAL_SEED_RECORDS, records);
-    localStorage.setItem('family_money_records', JSON.stringify(records));
+    records = sortRecordsByDate(records.map((r, i) => normalizeRecord(r, i + 1)));
     if (!document.getElementById('dateInput').value) {
-      document.getElementById('dateInput').value = new Date().toISOString().split('T')[0];
+      document.getElementById('dateInput').value = getTodayJstDateStr();
     }
     initCharts();
     updateUI();
@@ -698,10 +703,10 @@
     }
     setSyncStatus('☁️ クラウドから読み込み中...');
     try {
-      const res = await fetch(GAS_WEB_APP_URL, { method: 'GET' });
+      const res = await fetch(GAS_WEB_APP_URL, { method: 'GET', cache: 'no-store' });
       const data = await res.json();
       if (data && data.ok && Array.isArray(data.records)) {
-        records = mergeRecordsList(data.records, records);
+        records = sortRecordsByDate(data.records.map((r, i) => normalizeRecord(r, i + 1)));
         localStorage.setItem('family_money_records', JSON.stringify(records));
         updateUI();
         setSyncStatus('☁️ スプレッドシートと同期済み');
@@ -728,7 +733,7 @@
       });
       const data = await res.json();
       if (data && data.ok) {
-        setSyncStatus('☁️ スプレッドシートに保存済み');
+        await loadFromCloud();
       } else {
         setSyncStatus('⚠️ クラウド保存に失敗（ローカルには保存済み）');
       }
@@ -787,7 +792,7 @@
       records.push(recordData);
     }
 
-    records.sort((a, b) => new Date(a.date) - new Date(b.date));
+    records = sortRecordsByDate(records);
 
     clearFormInputs();
     setInputAccordionOpen(false);
@@ -798,13 +803,13 @@
 
   async function deleteRecord(id) {
     if (!confirm('この記録を削除してもよろしいですか？')) return;
-    records = records.filter(r => r.id !== id);
+    records = records.filter(r => String(r.id) !== String(id));
     updateUI();
     await saveToCloud();
   }
 
   function loadRecordToForm(id) {
-    const record = records.find(r => r.id === id);
+    const record = records.find(r => String(r.id) === String(id));
     if (!record) return;
 
     const normalized = normalizeRecord(record);
@@ -821,7 +826,7 @@
 
   function toggleDetails(historyId) {
     const box = document.getElementById('details-box-' + historyId);
-    box.classList.toggle('open');
+    if (box) box.classList.toggle('open');
   }
 
   function getTotalOnlyComment(latest) {
@@ -938,12 +943,12 @@
     latestDiffElem.innerHTML = latestDiffText;
     latestDiffElem.className = latestDiffClass;
 
-    [...records].reverse().forEach((rawR) => {
-      const r = normalizeRecord(rawR);
+    [...records].reverse().forEach((rawR, revIdx) => {
+      const r = normalizeRecord(rawR, records.length - revIdx);
       const li = document.createElement('li');
       li.className = 'history-item';
 
-      const originalIndex = records.findIndex(item => item.id === r.id);
+      const originalIndex = records.findIndex(item => item.date === r.date);
       let diffHtml = '';
       let breakdownRowsHtml = '';
 
@@ -961,7 +966,7 @@
         }
 
         let changesCount = 0;
-        for (let key in ITEM_NAMES) {
+        for (const key of Object.keys(ITEM_NAMES)) {
           const currentVal = Number(r.details[key]) || 0;
           const prevVal = Number(prevRec.details[key]) || 0;
           const itemDiff = currentVal - prevVal;
@@ -990,6 +995,7 @@
 
       const catSum = r.categoryTotals || EMPTY_CATEGORIES;
       const detailsText = `現金:¥${(catSum[0]||0).toLocaleString()} / 証券:¥${(catSum[1]||0).toLocaleString()} / ゴールド(投信):¥${(catSum[2]||0).toLocaleString()} / 暗号資産:¥${(catSum[3]||0).toLocaleString()} / pt:¥${(catSum[4]||0).toLocaleString()} / pt運用:¥${(catSum[5]||0).toLocaleString()} / 現物:¥${(catSum[6]||0).toLocaleString()}`;
+      const domKey = String(r.id).replace(/[^a-zA-Z0-9_-]/g, '_');
 
       li.innerHTML = `
         <div class="history-header">
@@ -1000,14 +1006,14 @@
               ${diffHtml}
             </div>
             <div class="history-buttons">
-              <button type="button" class="action-btn edit-btn" onclick="loadRecordToForm(${r.id})">編集</button>
-              <button type="button" class="action-btn del-btn" onclick="deleteRecord(${r.id})">削除</button>
+              <button type="button" class="action-btn edit-btn" onclick="loadRecordToForm('${r.id}')">編集</button>
+              <button type="button" class="action-btn del-btn" onclick="deleteRecord('${r.id}')">削除</button>
             </div>
           </div>
         </div>
         <div class="history-details">${detailsText}</div>
-        <button type="button" class="history-details-toggle" onclick="toggleDetails(${r.id})">🔍 前回からの項目別内訳を見る</button>
-        <div class="history-details-box" id="details-box-${r.id}">
+        <button type="button" class="history-details-toggle" onclick="toggleDetails('${domKey}')">🔍 前回からの項目別内訳を見る</button>
+        <div class="history-details-box" id="details-box-${domKey}">
           ${breakdownRowsHtml}
         </div>
       `;
@@ -1021,7 +1027,7 @@
   function initCharts() {
     if (!window.Chart) return;
     const ctxPie = document.getElementById('pieChart').getContext('2d');
-    pieChart = new Chart(ctxPie, {
+    pieChart = new Chart(pieCtx, {
       type: 'doughnut',
       data: {
         labels: CATEGORY_LABELS,
@@ -1041,8 +1047,7 @@
             formatter: (value, context) => {
               const sum = context.dataset.data.reduce((a, b) => a + b, 0);
               if (sum === 0 || value === 0) return '';
-              const percentage = ((value / sum) * 100).toFixed(1) + '%';
-              return percentage;
+              return ((value / sum) * 100).toFixed(1) + '%';
             }
           }
         }
