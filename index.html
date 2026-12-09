@@ -40,6 +40,30 @@
       .dashboard-layout {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
+      .col-left {
+        order: 1;
+      }
+      .col-right {
+        order: 2;
+      }
+    }
+    @media (max-width: 859px) {
+      .dashboard-layout {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        max-width: 420px;
+      }
+      .col-left,
+      .col-right {
+        display: contents;
+      }
+      #adviceCard { order: 1; }
+      #balanceCard { order: 2; }
+      #rankingCard { order: 3; }
+      #historyCard { order: 4; }
+      #pieChartCard { order: 5; }
+      #lineChartCard { order: 6; }
     }
     .col-left,
     .col-right {
@@ -50,6 +74,7 @@
       min-width: 0;
     }
     .card {
+      width: 100%;
       background: var(--card-bg);
       border-radius: 20px;
       padding: 20px;
@@ -134,7 +159,7 @@
       white-space: pre-line;
     }
 
-    /* 変動ランキングカード（右枠） */
+    /* 変動ランキングカード */
     .ranking-subtitle {
       font-size: 11px;
       color: var(--text-sub);
@@ -416,7 +441,7 @@
 <div class="dashboard-layout">
   <div class="col-left">
     <!-- 資産形成アドバイスカード -->
-    <div class="card advice-card">
+    <div class="card advice-card" id="adviceCard">
       <div class="advice-header">
         <div class="advice-title">💡 資産形成アドバイス</div>
         <button type="button" class="advice-refresh-btn" onclick="refreshAdviceFromGemini()">🔄 AI更新</button>
@@ -424,7 +449,8 @@
       <div class="advice-text" id="adviceText">合計資産: ¥0</div>
     </div>
 
-    <div class="card">
+    <!-- 1. 総資産残高 -->
+    <div class="card" id="balanceCard">
       <div class="sync-status" id="syncStatus"></div>
       <div class="title">総資産残高</div>
       <div class="total-balance" id="totalBalance">¥0</div>
@@ -621,29 +647,32 @@
       </div>
     </div>
 
-    <div class="card">
+    <!-- 3. 入力履歴（内訳・前回比） -->
+    <div class="card" id="historyCard">
+      <div class="title" style="margin-bottom: 12px;">入力履歴（内訳・前回比）</div>
+      <ul class="history-list" id="historyList"></ul>
+    </div>
+
+    <!-- 4. 資産内訳（7区分） -->
+    <div class="card" id="pieChartCard">
       <div class="title">資産内訳（7区分）</div>
       <div class="chart-box">
         <canvas id="pieChart"></canvas>
       </div>
     </div>
 
-    <div class="card">
+    <!-- 5. 総資産推移 -->
+    <div class="card" id="lineChartCard">
       <div class="title">総資産推移</div>
       <div class="chart-box">
         <canvas id="lineChart"></canvas>
       </div>
     </div>
-
-    <div class="card">
-      <div class="title" style="margin-bottom: 12px;">入力履歴（内訳・前回比）</div>
-      <ul class="history-list" id="historyList"></ul>
-    </div>
   </div>
 
-  <!-- 右半分：前回比 変動ランキング -->
+  <!-- 2. 前回比 変動ランキング（マイナス順） -->
   <div class="col-right">
-    <div class="card">
+    <div class="card" id="rankingCard">
       <div class="title">📉 前回比 変動ランキング（マイナス順）</div>
       <div class="ranking-subtitle" id="rankingSubtitle">比較対象データ待ち</div>
       <ul class="ranking-list" id="negativeRankingList">
@@ -804,7 +833,6 @@
         });
       }
     }
-    // 金額のマイナス順（減少幅が大きい順＝diffが小さい順）
     list.sort((a, b) => a.diff - b.diff);
     return list;
   }
