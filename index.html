@@ -1,4 +1,983 @@
-let changesCount = 0;
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ファミリー資産管理</title>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Chart.js DataLabels Plugin -->
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+  <style>
+    :root {
+      --bg-color: #f8fafc;
+      --card-bg: #ffffff;
+      --primary: #2563eb;
+      --text-main: #0f172a;
+      --text-sub: #64748b;
+    }
+    body {
+      background-color: var(--bg-color);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .card {
+      background: var(--card-bg);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+    }
+    .sync-status {
+      font-size: 11px;
+      color: var(--text-sub);
+      text-align: center;
+      margin-bottom: 8px;
+      min-height: 16px;
+      word-break: break-all;
+    }
+    .title {
+      font-size: 14px;
+      color: var(--text-sub);
+      margin-bottom: 4px;
+      text-align: center;
+      font-weight: 600;
+    }
+    .total-balance {
+      font-size: 32px;
+      font-weight: bold;
+      color: var(--text-main);
+      text-align: center;
+      margin-bottom: 2px;
+    }
+    .diff-display {
+      font-size: 15px;
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 16px;
+      padding: 6px 12px;
+      background: #f1f5f9;
+      border-radius: 8px;
+      display: inline-block;
+      margin-left: auto;
+      margin-right: auto;
+      width: fit-content;
+    }
+    .diff-container {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    .diff-plus { color: #059669; background: #ecfdf5; padding: 2px 6px; border-radius: 4px; }
+    .diff-minus { color: #dc2626; background: #fef2f2; padding: 2px 6px; border-radius: 4px; }
+    .diff-zero { color: var(--text-sub); background: #f8fafc; padding: 2px 6px; border-radius: 4px; }
+
+    /* アドバイスカード用スタイル */
+    .advice-card {
+      background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+      border: 1px solid #bfdbfe;
+    }
+    .advice-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+    .advice-title {
+      font-size: 13px;
+      font-weight: bold;
+      color: #1e40af;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .advice-refresh-btn {
+      background: #ffffff;
+      color: #1e40af;
+      border: 1px solid #93c5fd;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .advice-text {
+      font-size: 13px;
+      color: #1e3a8a;
+      line-height: 1.5;
+      white-space: pre-line;
+    }
+
+    /* アコーディオン（折りたたみ）用スタイル */
+    .accordion-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      background: none;
+      border: none;
+      text-align: left;
+      cursor: pointer;
+      padding: 10px 4px;
+      user-select: none;
+      -webkit-tap-highlight-color: rgba(37, 99, 235, 0.12);
+      position: relative;
+      z-index: 2;
+    }
+    .accordion-content {
+      display: none;
+    }
+    .accordion-content.open {
+      display: block;
+    }
+
+    .form-helper-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .helper-btn {
+      background: #eff6ff;
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .section-label {
+      font-size: 12px;
+      font-weight: bold;
+      color: var(--text-sub);
+      margin: 10px 0 6px 0;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+      margin-top: 10px;
+    }
+    .input-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .input-row label {
+      font-size: 13px;
+      font-weight: bold;
+      color: #334155;
+      width: 160px;
+      white-space: nowrap;
+    }
+    .input-row input {
+      flex: 1;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 15px;
+      text-align: right;
+      outline: none;
+      width: 100%;
+    }
+    .input-row input:focus {
+      border-color: var(--primary);
+    }
+    .btn {
+      width: 100%;
+      padding: 14px;
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-weight: bold;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    .chart-box {
+      position: relative;
+      width: 100%;
+      height: 250px;
+      margin-top: 10px;
+    }
+    .history-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      max-height: 350px;
+      overflow-y: auto;
+    }
+    .history-item {
+      display: flex;
+      flex-direction: column;
+      padding: 12px 0;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 13px;
+    }
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 4px;
+    }
+    .history-date { color: var(--text-sub); font-weight: 500; padding-top: 2px; }
+    .history-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+    .history-amount-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .history-amount { font-weight: bold; color: var(--text-main); font-size: 15px; }
+    .history-diff { font-size: 12px; font-weight: bold; padding: 2px 6px; border-radius: 4px; }
+    .history-buttons {
+      display: flex;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .history-details {
+      font-size: 11px;
+      color: var(--text-sub);
+      line-height: 1.45;
+      margin-top: 2px;
+    }
+    .history-details-toggle {
+      font-size: 11px;
+      color: var(--primary);
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      margin-top: 6px;
+      text-align: left;
+      font-weight: 500;
+    }
+    .history-details-box {
+      font-size: 12px;
+      color: #334155;
+      background: #f8fafc;
+      padding: 10px;
+      border-radius: 8px;
+      margin-top: 8px;
+      display: none;
+      border: 1px solid #e2e8f0;
+    }
+    .history-details-box.open {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .breakdown-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 2px 0;
+      border-bottom: 1px dashed #e2e8f0;
+    }
+    .breakdown-row:last-child {
+      border-bottom: none;
+    }
+    .breakdown-sub {
+      font-size: 11px;
+      color: var(--text-sub);
+      margin-right: 4px;
+    }
+    .action-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 12px;
+      padding: 2px 4px;
+    }
+    .del-btn { color: #ef4444; }
+    .edit-btn { color: #2563eb; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- 資産形成アドバイスカード -->
+  <div class="card advice-card">
+    <div class="advice-header">
+      <div class="advice-title">💡 資産形成アドバイス</div>
+      <button type="button" class="advice-refresh-btn" onclick="refreshAdviceFromGemini()">🔄 AI更新</button>
+    </div>
+    <div class="advice-text" id="adviceText">合計資産: ¥0</div>
+  </div>
+
+  <div class="card">
+    <div class="sync-status" id="syncStatus">初期化中...</div>
+    <div class="title">総資産残高</div>
+    <div class="total-balance" id="totalBalance">¥0</div>
+    <div class="diff-container">
+      <div class="diff-display" id="latestDiff">前回比: -</div>
+    </div>
+
+    <!-- 折りたたみ可能な入力欄 -->
+    <button type="button" class="accordion-header" id="inputAccordionHeader">
+      <span class="section-label" style="border: none; margin: 0; color: var(--primary); font-size: 13px;">
+        ✏️ 資産データを入力・編集する <span id="toggleIcon">▼</span>
+      </span>
+    </button>
+
+    <div class="accordion-content" id="inputAccordion">
+      <div class="form-helper-bar">
+        <button type="button" class="helper-btn" onclick="applyLatestRecordToForm()">📥 直近の記録値を反映</button>
+        <button type="button" class="helper-btn" onclick="clearFormInputs()" style="background: #f1f5f9; color: #475569; border-color: #cbd5e1;">クリア</button>
+      </div>
+
+      <div class="input-group">
+        <!-- 現金カテゴリ -->
+        <div class="section-label">💵 現金</div>
+        <div class="input-row">
+          <label style="color: #10b981;">現金手元・口座</label>
+          <input type="number" id="cashInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #059669;">モリモリ買取</label>
+          <input type="number" id="morimoriInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #047857;">日本生命</label>
+          <input type="number" id="nissayInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #10b981;">楽天ペイ残高</label>
+          <input type="number" id="rakutenPayInput" placeholder="0" inputmode="numeric">
+        </div>
+
+        <!-- 証券カテゴリ -->
+        <div class="section-label">📈 証券</div>
+        <div class="input-row">
+          <label style="color: #6366f1;">iDeCo</label>
+          <input type="number" id="idecoInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #6366f1;">マネックス証券</label>
+          <input type="number" id="monexInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #6366f1;">日興証券</label>
+          <input type="number" id="nikkoInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #6366f1;">さわかみファンド</label>
+          <input type="number" id="sawakamiInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #6366f1;">コネクト証券</label>
+          <input type="number" id="connectInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #6366f1;">楽天証券</label>
+          <input type="number" id="rakutenSecInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #6366f1;">SBI証券</label>
+          <input type="number" id="sbiSecInput" placeholder="0" inputmode="numeric">
+        </div>
+
+        <!-- ゴールド（投資信託）カテゴリ -->
+        <div class="section-label" style="color: #d97706;">🥇 ゴールド（投資信託）</div>
+        <div class="input-row">
+          <label style="color: #d97706;">三菱UFJ eスマ証券</label>
+          <input type="number" id="mufgInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #d97706;">PayPay証券</label>
+          <input type="number" id="paypayInput" placeholder="0" inputmode="numeric">
+        </div>
+
+        <!-- 暗号資産カテゴリ -->
+        <div class="section-label" style="color: #ea580c;">🪙 暗号資産</div>
+        <div class="input-row">
+          <label style="color: #ea580c;">BTC (メルカリ)</label>
+          <input type="number" id="btcMercariInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #ea580c;">BTC (BITPOINT)</label>
+          <input type="number" id="btcBitpointInput" placeholder="0" inputmode="numeric">
+        </div>
+
+        <!-- ポイントカテゴリ -->
+        <div class="section-label">🎁 ポイント</div>
+        <div class="input-row">
+          <label style="color: #ec4899;">dポイント</label>
+          <input type="number" id="dPointInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #ec4899;">Vポイント</label>
+          <input type="number" id="vPointInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #ec4899;">楽天期間限定pt</label>
+          <input type="number" id="rakutenLimitedInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #ec4899;">Pontaポイント</label>
+          <input type="number" id="pontaPointInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #ec4899;">Gポイント</label>
+          <input type="number" id="gPointInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #ec4899;">JRキューポ</label>
+          <input type="number" id="jrCupoInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #ec4899;">ドットマネー</label>
+          <input type="number" id="dotMoneyInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #ec4899;">Pex</label>
+          <input type="number" id="pexInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #ec4899;">Powl</label>
+          <input type="number" id="powlInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #ec4899;">ハピタス</label>
+          <input type="number" id="hapitasuInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #ec4899;">セゾンポイント</label>
+          <input type="number" id="saisonPointInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #ec4899;">グローバルポイント</label>
+          <input type="number" id="globalPointInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #ec4899;">JALマイル</label>
+          <input type="number" id="jalMileInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #ec4899;">ANAマイル</label>
+          <input type="number" id="anaMileInput" placeholder="0" inputmode="numeric">
+        </div>
+
+        <!-- ポイント運用カテゴリ -->
+        <div class="section-label" style="color: #0284c7;">📊 ポイント運用</div>
+        <div class="input-row">
+          <label style="color: #0284c7;">dポイント運用</label>
+          <input type="number" id="dPointInvestInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #0284c7;">Vポイント運用</label>
+          <input type="number" id="vPointInvestInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #0284c7;">Pontaポイント運用</label>
+          <input type="number" id="pontaPointInvestInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #0284c7;">PayPayポイント運用</label>
+          <input type="number" id="paypayPointInvestInput" placeholder="0" inputmode="numeric">
+        </div>
+
+        <!-- 現物資産カテゴリ -->
+        <div class="section-label" style="color: #7c3aed;">📦 現物資産</div>
+        <div class="input-row">
+          <label style="color: #7c3aed;">ポケカ</label>
+          <input type="number" id="pokecaInput" placeholder="0" inputmode="numeric">
+        </div>
+        <div class="input-row">
+          <label style="color: #7c3aed;">仕入れ商品</label>
+          <input type="number" id="inventoryInput" placeholder="0" inputmode="numeric">
+        </div>
+
+        <div class="input-row" style="margin-top: 10px;">
+          <label>📅 入力日</label>
+          <input type="date" id="dateInput">
+        </div>
+      </div>
+
+      <button type="button" class="btn" onclick="addRecord()">記録を保存・更新</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="title">資産内訳（7区分）</div>
+    <div class="chart-box">
+      <canvas id="pieChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="title">総資産推移</div>
+    <div class="chart-box">
+      <canvas id="lineChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="title" style="margin-bottom: 12px;">入力履歴（内訳・前回比）</div>
+    <ul class="history-list" id="historyList"></ul>
+  </div>
+</div>
+
+<script>
+  const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbywzX3ZJ2YMJdWWRbEw9hmNtu8fJUxuM12DlJPl6P1RRWJsWnkLbndl_ZvvU4sXw31vrQ/exec';
+
+  if (window.Chart && window.ChartDataLabels) {
+    Chart.register(ChartDataLabels);
+  }
+
+  let records = (() => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem('family_money_records') || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  })();
+  let pieChart, lineChart;
+
+  const ITEM_NAMES = {
+    cash: '現金手元・口座',
+    morimori: 'モリモリ買取',
+    nissay: '日本生命',
+    rakutenPay: '楽天ペイ残高',
+    ideco: 'iDeCo',
+    monex: 'マネックス証券',
+    nikko: '日興証券',
+    sawakami: 'さわかみファンド',
+    connect: 'コネクト証券',
+    rakutenSec: '楽天証券',
+    sbiSec: 'SBI証券',
+    mufg: '三菱UFJ eスマ証券',
+    paypay: 'PayPay証券',
+    btcMercari: 'BTC (メルカリ)',
+    btcBitpoint: 'BTC (BITPOINT)',
+    dPoint: 'dポイント',
+    vPoint: 'Vポイント',
+    rakutenLimited: '楽天期間限定pt',
+    pontaPoint: 'Pontaポイント',
+    gPoint: 'Gポイント',
+    jrCupo: 'JRキューポ',
+    dotMoney: 'ドットマネー',
+    pex: 'Pex',
+    powl: 'Powl',
+    hapitasu: 'ハピタス',
+    saisonPoint: 'セゾンポイント',
+    globalPoint: 'グローバルポイント',
+    jalMile: 'JALマイル',
+    anaMile: 'ANAマイル',
+    dPointInvest: 'dポイント運用',
+    vPointInvest: 'Vポイント運用',
+    pontaPointInvest: 'Pontaポイント運用',
+    paypayPointInvest: 'PayPayポイント運用',
+    pokeca: 'ポケカ',
+    inventory: '仕入れ商品'
+  };
+
+  const INPUT_IDS = Object.keys(ITEM_NAMES).map(key => key + 'Input');
+
+  const CATEGORY_COLORS = ['#10b981', '#6366f1', '#f59e0b', '#ea580c', '#ec4899', '#0284c7', '#8b5cf6'];
+  const CATEGORY_LABELS = ['現金', '証券', 'ゴールド（投信）', '暗号資産', 'ポイント', 'ポイント運用', '現物資産'];
+  const EMPTY_CATEGORIES = [0, 0, 0, 0, 0, 0, 0];
+
+  function getTodayJstDateStr() {
+    const nowJst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+    return nowJst.toISOString().split('T')[0];
+  }
+
+  function isAccordionOpen() {
+    const content = document.getElementById('inputAccordion');
+    return !!(content && content.classList.contains('open'));
+  }
+
+  function setInputAccordionOpen(open) {
+    const content = document.getElementById('inputAccordion');
+    const icon = document.getElementById('toggleIcon');
+    if (!content) return;
+    content.classList.toggle('open', Boolean(open));
+    if (icon) icon.innerText = open ? '▲' : '▼';
+  }
+
+  function toggleInputSection() {
+    setInputAccordionOpen(!isAccordionOpen());
+  }
+
+  function setupAccordion() {
+    const header = document.getElementById('inputAccordionHeader');
+    if (!header || header.dataset.bound === '1') return;
+    header.dataset.bound = '1';
+    header.addEventListener('click', (e) => {
+      e.preventDefault();
+      toggleInputSection();
+    });
+  }
+
+  function sanitizeDetails(rawDetails) {
+    const v = Object.assign({}, rawDetails || {});
+    delete v.otherSec;
+    return v;
+  }
+
+  function computeCategoryTotals(values) {
+    const v = sanitizeDetails(values);
+    const cashTotal = (Number(v.cash) || 0) + (Number(v.morimori) || 0) + (Number(v.nissay) || 0) +
+                      (Number(v.rakutenPay) || 0);
+    const secTotal = (Number(v.ideco) || 0) + (Number(v.monex) || 0) + (Number(v.nikko) || 0) +
+                     (Number(v.sawakami) || 0) + (Number(v.connect) || 0) +
+                     (Number(v.rakutenSec) || 0) + (Number(v.sbiSec) || 0);
+    const goldTotal = (Number(v.mufg) || 0) + (Number(v.paypay) || 0);
+    const cryptoTotal = (Number(v.btcMercari) || 0) + (Number(v.btcBitpoint) || 0);
+    const pointTotal = (Number(v.dPoint) || 0) + (Number(v.vPoint) || 0) +
+                       (Number(v.rakutenLimited) || 0) + (Number(v.pontaPoint) || 0) +
+                       (Number(v.gPoint) || 0) + (Number(v.jrCupo) || 0) +
+                       (Number(v.dotMoney) || 0) + (Number(v.pex) || 0) + (Number(v.powl) || 0) +
+                       (Number(v.hapitasu) || 0) + (Number(v.saisonPoint) || 0) + (Number(v.globalPoint) || 0) +
+                       (Number(v.jalMile) || 0) + (Number(v.anaMile) || 0);
+    const pointInvestTotal = (Number(v.dPointInvest) || 0) + (Number(v.vPointInvest) || 0) +
+                             (Number(v.pontaPointInvest) || 0) + (Number(v.paypayPointInvest) || 0);
+    const physicalTotal = (Number(v.pokeca) || 0) + (Number(v.inventory) || 0);
+    return [cashTotal, secTotal, goldTotal, cryptoTotal, pointTotal, pointInvestTotal, physicalTotal];
+  }
+
+  function normalizeRecord(r, fallbackId) {
+    const details = sanitizeDetails(r && r.details);
+    const categoryTotals = computeCategoryTotals(details);
+    const total = categoryTotals.reduce((a, b) => a + b, 0);
+    return {
+      id: (r && r.id) || fallbackId || r.date,
+      date: r.date,
+      details,
+      categoryTotals,
+      total
+    };
+  }
+
+  function sortRecordsByDate(list) {
+    return [...(list || [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  }
+
+  function setSyncStatus(msg) {
+    const el = document.getElementById('syncStatus');
+    if (el) el.innerText = msg;
+  }
+
+  function isCloudConfigured() {
+    return GAS_WEB_APP_URL && GAS_WEB_APP_URL.startsWith('https://script.google.com/');
+  }
+
+  async function loadFromCloud() {
+    if (!isCloudConfigured()) {
+      setSyncStatus('ローカル保存モード（GAS URL未設定）');
+      return;
+    }
+    setSyncStatus('☁️ クラウドから読み込み中...');
+    try {
+      const fetchUrl = `${GAS_WEB_APP_URL}?_ts=${Date.now()}`;
+      const res = await fetch(fetchUrl, { method: 'GET', cache: 'no-store' });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const text = await res.text();
+      let data = null;
+      try {
+        data = JSON.parse(text);
+      } catch (parseErr) {
+        throw new Error(`JSON解析失敗: ${text.slice(0, 80)}`);
+      }
+      if (data && data.ok && Array.isArray(data.records)) {
+        if (data.records.length > 0 || records.length === 0) {
+          records = sortRecordsByDate(data.records.map((r, i) => normalizeRecord(r, i + 1)));
+          try {
+            localStorage.setItem('family_money_records', JSON.stringify(records));
+          } catch (storageErr) {
+            // ストレージ制限時も画面描画は継続する
+          }
+        }
+        updateUI();
+        setSyncStatus(`☁️ スプレッドシートと同期済み（${records.length}件）`);
+      } else {
+        setSyncStatus(`⚠️ クラウド読み込みに失敗: ${(data && data.error) || '応答不正'}`);
+      }
+    } catch (err) {
+      setSyncStatus(`⚠️ 通信エラー（ローカル表示中）: ${err && err.message ? err.message : err}`);
+    }
+  }
+
+  async function saveToCloud() {
+    try {
+      localStorage.setItem('family_money_records', JSON.stringify(records));
+    } catch (storageErr) {
+      // ストレージ制限時もクラウド送信は試みる
+    }
+    if (!isCloudConfigured()) {
+      setSyncStatus('💾 ローカルに保存しました');
+      return;
+    }
+    setSyncStatus('☁️ スプレッドシートへ保存中...');
+    try {
+      const res = await fetch(GAS_WEB_APP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ records })
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      if (data && data.ok) {
+        setSyncStatus(`☁️ スプレッドシートに保存済み（${records.length}件）`);
+      } else {
+        setSyncStatus(`⚠️ クラウド保存に失敗: ${(data && data.error) || '応答不正'}`);
+      }
+    } catch (err) {
+      setSyncStatus(`⚠️ 通信エラー（ローカルには保存済み）: ${err && err.message ? err.message : err}`);
+    }
+  }
+
+  function applyLatestRecordToForm() {
+    if (records.length === 0) {
+      alert('反映できる過去の記録がありません。');
+      return;
+    }
+    const latest = normalizeRecord(records[records.length - 1]);
+    INPUT_IDS.forEach(idStr => {
+      const key = idStr.replace('Input', '');
+      const val = latest.details[key];
+      document.getElementById(idStr).value = (val !== undefined && val !== null) ? val : '';
+    });
+  }
+
+  function clearFormInputs() {
+    INPUT_IDS.forEach(id => {
+      document.getElementById(id).value = '';
+    });
+  }
+
+  async function addRecord() {
+    const date = document.getElementById('dateInput').value;
+    if (!date) {
+      alert('日付を選択してください');
+      return;
+    }
+
+    const values = {};
+    INPUT_IDS.forEach(id => {
+      const key = id.replace('Input', '');
+      values[key] = Number(document.getElementById(id).value) || 0;
+    });
+
+    const categoryTotals = computeCategoryTotals(values);
+    const total = categoryTotals.reduce((a, b) => a + b, 0);
+
+    const recordData = {
+      id: Date.now(),
+      date,
+      categoryTotals,
+      details: values,
+      total
+    };
+
+    const existingIndex = records.findIndex(r => r.date === date);
+    if (existingIndex !== -1) {
+      records[existingIndex] = recordData;
+    } else {
+      records.push(recordData);
+    }
+
+    records = sortRecordsByDate(records);
+
+    clearFormInputs();
+    setInputAccordionOpen(false);
+
+    updateUI();
+    await saveToCloud();
+  }
+
+  async function deleteRecord(id) {
+    if (!confirm('この記録を削除してもよろしいですか？')) return;
+    records = records.filter(r => String(r.id) !== String(id));
+    updateUI();
+    await saveToCloud();
+  }
+
+  function loadRecordToForm(id) {
+    const record = records.find(r => String(r.id) === String(id));
+    if (!record) return;
+
+    const normalized = normalizeRecord(record);
+    document.getElementById('dateInput').value = normalized.date;
+    INPUT_IDS.forEach(idStr => {
+      const key = idStr.replace('Input', '');
+      const val = normalized.details[key];
+      document.getElementById(idStr).value = (val !== undefined && val !== null) ? val : '';
+    });
+
+    setInputAccordionOpen(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function toggleDetails(historyId) {
+    const box = document.getElementById('details-box-' + historyId);
+    if (box) box.classList.toggle('open');
+  }
+
+  function getTotalOnlyComment(latest) {
+    const total = latest ? latest.total : 0;
+    return `合計資産: ¥${total.toLocaleString()}`;
+  }
+
+  function buildAdvicePayload(latest, prev) {
+    const [cash, sec, gold, crypto, point, pointInvest, physical] = latest.categoryTotals;
+    const total = latest.total || 1;
+    const topChanges = [];
+    if (prev) {
+      for (const key in ITEM_NAMES) {
+        const diff = (Number(latest.details[key]) || 0) - (Number(prev.details[key]) || 0);
+        if (diff !== 0) {
+          topChanges.push({ name: ITEM_NAMES[key], diff });
+        }
+      }
+      topChanges.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+    }
+    return {
+      date: latest.date,
+      total: latest.total,
+      previousDate: prev ? prev.date : null,
+      totalDiff: prev ? latest.total - prev.total : 0,
+      categories: {
+        cash: { amount: cash, ratio: Number(((cash / total) * 100).toFixed(1)) },
+        securities: { amount: sec, ratio: Number(((sec / total) * 100).toFixed(1)) },
+        goldFund: { label: 'ゴールド（投資信託）', amount: gold, ratio: Number(((gold / total) * 100).toFixed(1)) },
+        crypto: { label: '暗号資産', amount: crypto, ratio: Number(((crypto / total) * 100).toFixed(1)) },
+        points: { amount: point, ratio: Number(((point / total) * 100).toFixed(1)) },
+        pointInvest: { amount: pointInvest, ratio: Number(((pointInvest / total) * 100).toFixed(1)) },
+        physical: { amount: physical, ratio: Number(((physical / total) * 100).toFixed(1)) }
+      },
+      topChanges: topChanges.slice(0, 5)
+    };
+  }
+
+  async function refreshAdviceFromGemini() {
+    const adviceTextElem = document.getElementById('adviceText');
+    if (records.length === 0) {
+      adviceTextElem.innerText = getTotalOnlyComment(null);
+      return;
+    }
+    const latest = normalizeRecord(records[records.length - 1]);
+    const prev = records.length >= 2 ? normalizeRecord(records[records.length - 2]) : null;
+
+    if (!isCloudConfigured()) {
+      adviceTextElem.innerText = getTotalOnlyComment(latest);
+      return;
+    }
+
+    adviceTextElem.innerText = 'AI更新中...';
+    try {
+      const res = await fetch(GAS_WEB_APP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'advice',
+          payload: buildAdvicePayload(latest, prev)
+        })
+      });
+      const data = await res.json();
+      if (data && data.ok && data.advice) {
+        adviceTextElem.innerText = data.advice;
+      } else {
+        adviceTextElem.innerText = 'Gemini体調不良';
+      }
+    } catch (err) {
+      adviceTextElem.innerText = 'Gemini体調不良';
+    }
+  }
+
+  function updateUI() {
+    const historyList = document.getElementById('historyList');
+    historyList.innerHTML = '';
+    const latestDiffElem = document.getElementById('latestDiff');
+
+    if (records.length === 0) {
+      document.getElementById('totalBalance').innerText = '¥0';
+      latestDiffElem.innerHTML = '前回比: -';
+      latestDiffElem.className = 'diff-display diff-zero';
+      document.getElementById('adviceText').innerText = getTotalOnlyComment(null);
+      updatePieChart(EMPTY_CATEGORIES);
+      updateLineChart([], []);
+      return;
+    }
+
+    const latest = normalizeRecord(records[records.length - 1]);
+    document.getElementById('totalBalance').innerText = '¥' + latest.total.toLocaleString();
+    document.getElementById('adviceText').innerText = getTotalOnlyComment(latest);
+
+    let latestDiffText = '-';
+    let latestDiffClass = 'diff-zero';
+    if (records.length >= 2) {
+      const previous = normalizeRecord(records[records.length - 2]);
+      const diff = latest.total - previous.total;
+      const percent = previous.total > 0 ? ((diff / previous.total) * 100).toFixed(2) : 0;
+
+      if (diff > 0) {
+        latestDiffText = `前回比: +¥${diff.toLocaleString()} (+${percent}%)`;
+        latestDiffClass = 'diff-display diff-plus';
+      } else if (diff < 0) {
+        latestDiffText = `前回比: -¥${Math.abs(diff).toLocaleString()} (${percent}%)`;
+        latestDiffClass = 'diff-display diff-minus';
+      } else {
+        latestDiffText = '前回比: ±¥0 (0.00%)';
+        latestDiffClass = 'diff-display diff-zero';
+      }
+    } else {
+      latestDiffText = '初回の記録';
+      latestDiffClass = 'diff-display diff-zero';
+    }
+    latestDiffElem.innerHTML = latestDiffText;
+    latestDiffElem.className = latestDiffClass;
+
+    [...records].reverse().forEach((rawR, revIdx) => {
+      const r = normalizeRecord(rawR, records.length - revIdx);
+      const li = document.createElement('li');
+      li.className = 'history-item';
+
+      const originalIndex = records.findIndex(item => item.date === r.date);
+      let diffHtml = '';
+      let breakdownRowsHtml = '';
+
+      if (originalIndex > 0) {
+        const prevRec = normalizeRecord(records[originalIndex - 1]);
+        const diffVal = r.total - prevRec.total;
+        const percentVal = prevRec.total > 0 ? ((diffVal / prevRec.total) * 100).toFixed(2) : 0;
+
+        if (diffVal > 0) {
+          diffHtml = `<span class="history-diff diff-plus">+¥${diffVal.toLocaleString()} (+${percentVal}%)</span>`;
+        } else if (diffVal < 0) {
+          diffHtml = `<span class="history-diff diff-minus">-¥${Math.abs(diffVal).toLocaleString()} (${percentVal}%)</span>`;
+        } else {
+          diffHtml = `<span class="history-diff diff-zero">±¥0 (0.00%)</span>`;
+        }
+
+        let changesCount = 0;
         for (const key of Object.keys(ITEM_NAMES)) {
           const currentVal = Number(r.details[key]) || 0;
           const prevVal = Number(prevRec.details[key]) || 0;
