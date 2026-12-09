@@ -365,6 +365,10 @@
           <label style="color: #10b981;">楽天ペイ残高</label>
           <input type="number" id="rakutenPayInput" placeholder="0" inputmode="numeric">
         </div>
+        <div class="input-row">
+          <label style="color: #059669;">振込待ち</label>
+          <input type="number" id="pendingTransferInput" placeholder="0" inputmode="numeric">
+        </div>
 
         <!-- 証券カテゴリ -->
         <div class="section-label">📈 証券</div>
@@ -553,6 +557,7 @@
     morimori: 'モリモリ買取',
     nissay: '日本生命',
     rakutenPay: '楽天ペイ残高',
+    pendingTransfer: '振込待ち',
     ideco: 'iDeCo',
     monex: 'マネックス証券',
     nikko: '日興証券',
@@ -633,7 +638,7 @@
   function computeCategoryTotals(values) {
     const v = sanitizeDetails(values);
     const cashTotal = (Number(v.cash) || 0) + (Number(v.morimori) || 0) + (Number(v.nissay) || 0) +
-                      (Number(v.rakutenPay) || 0);
+                      (Number(v.rakutenPay) || 0) + (Number(v.pendingTransfer) || 0);
     const secTotal = (Number(v.ideco) || 0) + (Number(v.monex) || 0) + (Number(v.nikko) || 0) +
                      (Number(v.sawakami) || 0) + (Number(v.connect) || 0) +
                      (Number(v.rakutenSec) || 0) + (Number(v.sbiSec) || 0);
@@ -1098,3 +1103,6 @@
 
 </body>
 </html>
+```[cite: 1]
+
+「振込待ち」のラベル表記や、入力欄の並び順（現金カテゴリのどこに置くかなど）で調整したいところはある？
